@@ -1,0 +1,2755 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ValuDispatch AI (SBA) - Đồng bộ Cloud & Google Sheets Đa Thiết Bị</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              50: '#f0f4f8',
+              100: '#d9e2ec',
+              200: '#bcccdc',
+              300: '#9fb3c8',
+              400: '#829ab1',
+              500: '#627d98',
+              600: '#486581',
+              700: '#334e68',
+              800: '#243b53',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f0f4f8;
+      padding-bottom: 76px; /* Space for mobile bottom nav */
+    }
+    @media (min-width: 1024px) {
+      body {
+        padding-bottom: 0;
+      }
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #9fb3c8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #627d98;
+    }
+    .pulse-urgent {
+      animation: pulse-red 2s infinite;
+    }
+    @keyframes pulse-red {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+      70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .sync-dot-live {
+      animation: blink-green 1.8s infinite;
+    }
+    @keyframes blink-green {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.25); }
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-20 lg:bottom-5 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 max-w-sm w-auto sm:w-full pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-navy-900 text-white shadow-lg sticky top-0 z-30 border-b border-navy-800">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <!-- Brand & Sync Status -->
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-md shrink-0">
+          <i class="fa-solid fa-route text-white text-base sm:text-lg"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-xl tracking-tight truncate">ValuDispatch <span class="text-sky-400">AI</span></h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600/30 text-sky-300 border border-sky-400/30">
+              SBA
+            </span>
+            <!-- Live Cloud Sync Indicator -->
+            <button onclick="switchMainTab('sync')" id="header-sync-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/30 transition cursor-pointer shrink-0" title="Trạng thái đồng bộ PC ↔ Điện thoại & Google Sheets">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 sync-dot-live"></span>
+              <span id="header-sync-text">Đang kết nối Cloud...</span>
+            </button>
+          </div>
+          <p class="text-[11px] text-navy-300 hidden md:block truncate">Phòng đồng bộ: <strong id="header-room-label" class="text-sky-300">SBA-TEAM-HCM</strong> • Tự động đồng bộ PC & Điện thoại</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Tabs -->
+      <nav class="hidden lg:flex items-center bg-navy-950/60 p-1 rounded-xl border border-navy-800 gap-1">
+        <button onclick="switchMainTab('dispatch')" id="nav-tab-dispatch" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition flex items-center gap-1.5">
+          <i class="fa-solid fa-compass"></i> Điều phối Hồ sơ
+        </button>
+        <button onclick="switchMainTab('archive')" id="nav-tab-archive" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-navy-200 hover:text-white hover:bg-navy-800 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-box-archive"></i> Lưu trữ & Ghi chú NV (Tuần/Tháng)
+        </button>
+        <button onclick="switchMainTab('sync')" id="nav-tab-sync" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-navy-200 hover:text-white hover:bg-navy-800 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i> Đồng bộ PC/Mobile & Google Sheet
+        </button>
+      </nav>
+
+      <!-- Header Right Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <button onclick="openAiIntakeModal()" class="bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold px-3 py-2 rounded-xl text-xs sm:text-sm shadow-md flex items-center gap-1.5 transition transform active:scale-95">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span class="hidden sm:inline">AI Đọc GCN</span>
+          <span class="sm:hidden">AI Sổ</span>
+        </button>
+
+        <button onclick="openStaffModal()" class="hidden md:flex bg-navy-800 hover:bg-navy-700 text-navy-100 border border-navy-700 font-medium px-3 py-2 rounded-xl text-xs items-center gap-1.5 transition">
+          <i class="fa-solid fa-user-plus text-sky-400"></i>
+          <span>Thêm NV</span>
+        </button>
+
+        <button onclick="triggerManualCloudAndSheetSync()" class="bg-navy-800 hover:bg-navy-700 text-sky-300 border border-navy-700 p-2 rounded-xl text-xs sm:text-sm transition" title="Đồng bộ dữ liệu ngay">
+          <i id="manual-sync-icon" class="fa-solid fa-arrows-rotate"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 1: ĐIỀU PHỐI & PHÂN BỔ HỒ SƠ THỰC ĐỊA                            -->
+  <!-- ===================================================================== -->
+  <main id="view-dispatch" class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4" id="kpi-container">
+      <!-- Populated dynamically -->
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT COLUMN: Đội ngũ Nhân viên SBA & Hướng đang đi (4 cols on xl) -->
+      <aside class="xl:col-span-4 space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="bg-navy-900 px-4 sm:px-5 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-white">
+              <i class="fa-solid fa-users-gear text-sky-400"></i>
+              <h2 class="font-bold text-sm sm:text-base">Nhân sự SBA & Hướng đi</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="openStaffModal()" class="md:hidden bg-navy-800 text-sky-300 px-2 py-1 rounded-lg text-xs border border-navy-700">
+                <i class="fa-solid fa-plus"></i> NV
+              </button>
+              <span id="staff-count-badge" class="bg-navy-800 text-sky-300 text-xs font-semibold px-2.5 py-0.5 rounded-full border border-navy-700">0 NV</span>
+            </div>
+          </div>
+
+          <div class="px-4 py-2 bg-sky-50/70 border-b border-slate-200 flex items-center justify-between text-[11px] text-navy-800">
+            <span><i class="fa-solid fa-mobile-screen-button text-sky-600 mr-1"></i> Cập nhật trên ĐT tự đồng bộ về PC ngay</span>
+          </div>
+
+          <!-- Staff List Container -->
+          <div id="staff-list" class="p-3 sm:p-4 space-y-3 max-h-[680px] overflow-y-auto">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- SLA Legend Card -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-navy-800 flex items-center gap-2">
+            <i class="fa-solid fa-stopwatch text-sky-600"></i> Quy chuẩn Gói Dịch Vụ (SLA)
+          </h3>
+          <div class="grid grid-cols-1 gap-1.5 text-xs">
+            <div class="flex items-center justify-between p-2 rounded-xl bg-red-50 border border-red-200 text-red-900">
+              <span class="font-bold flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> Gói 3 (Hỏa tốc)</span>
+              <span class="font-semibold bg-red-600 text-white px-2 py-0.5 rounded-lg text-[11px]">2 tiếng</span>
+            </div>
+            <div class="flex items-center justify-between p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+              <span class="font-bold flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Gói 2 (Nhanh)</span>
+              <span class="font-semibold bg-amber-500 text-white px-2 py-0.5 rounded-lg text-[11px]">8 tiếng</span>
+            </div>
+            <div class="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+              <span class="font-bold flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Gói 1 (Tiêu chuẩn)</span>
+              <span class="font-semibold bg-emerald-600 text-white px-2 py-0.5 rounded-lg text-[11px]">1 ngày (24h)</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT COLUMN: Bộ lọc & Danh sách Hồ sơ (8 cols on xl) -->
+      <section class="xl:col-span-8 space-y-4">
+
+        <!-- Multi-Criteria Filter Bar -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-3.5 sm:p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-filter text-navy-700"></i>
+              <h2 class="font-bold text-navy-900 text-sm sm:text-base">Bộ lọc & Điều phối Hồ sơ</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="batchAiAutoAssign()" class="bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm transition">
+                <i class="fa-solid fa-robot text-sky-400"></i>
+                <span>AI Tự xếp hồ sơ chờ</span>
+              </button>
+              <button onclick="resetFilters()" class="text-xs text-slate-500 hover:text-navy-800 font-medium px-2 py-1.5 rounded-xl hover:bg-slate-100 transition">
+                Đặt lại
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
+            <!-- Search Input -->
+            <div class="sm:col-span-2 relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input type="text" id="filter-search" oninput="renderCases()" placeholder="Tìm Mã HS, Địa chỉ, Khách hàng..." class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white transition">
+            </div>
+
+            <!-- Filter by Staff -->
+            <div>
+              <select id="filter-staff" onchange="renderCases()" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="ALL">Tất cả Nhân viên</option>
+                <option value="UNASSIGNED">Chưa phân công</option>
+              </select>
+            </div>
+
+            <!-- Filter by Direction -->
+            <div>
+              <select id="filter-direction" onchange="renderCases()" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="ALL">Tất cả Hướng đi</option>
+                <option value="Hướng Đông">Hướng Đông (Thủ Đức/ĐN)</option>
+                <option value="Hướng Tây">Hướng Tây (Bình Chánh/LA)</option>
+                <option value="Hướng Bắc">Hướng Bắc (Bình Dương/CC)</option>
+                <option value="Hướng Nam">Hướng Nam (Q7/Nhà Bè)</option>
+                <option value="Trung tâm TP.HCM">Trung tâm TP.HCM</option>
+              </select>
+            </div>
+
+            <!-- Filter by SLA Package -->
+            <div>
+              <select id="filter-package" onchange="renderCases()" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="ALL">Tất cả Gói (1,2,3)</option>
+                <option value="3">Gói 3 (Hỏa tốc - 2h)</option>
+                <option value="2">Gói 2 (Nhanh - 8h)</option>
+                <option value="1">Gói 1 (Tiêu chuẩn - 1 ngày)</option>
+              </select>
+            </div>
+
+            <!-- Filter by Status -->
+            <div>
+              <select id="filter-status" onchange="renderCases()" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="ALL">Tất cả Trạng thái</option>
+                <option value="Chờ phân bổ">Chờ phân bổ</option>
+                <option value="Đã phân công">Đã phân công</option>
+                <option value="Đang đi khảo sát">Đang đi khảo sát</option>
+                <option value="Hoàn thành">Hoàn thành</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Secondary Date Filter & View Mode -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+            <div class="flex items-center gap-2">
+              <label for="filter-date" class="text-slate-500 font-medium">Ngày hẹn:</label>
+              <input type="date" id="filter-date" onchange="renderCases()" class="px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <button onclick="document.getElementById('filter-date').value=''; renderCases();" class="text-sky-600 hover:underline text-[11px]">Tất cả ngày</button>
+            </div>
+            <div class="flex items-center gap-3">
+              <button onclick="copyCasesToGoogleSheetTSV()" class="text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg font-semibold text-[11px] flex items-center gap-1 transition" title="Sao chép bảng để dán trực tiếp vào Google Sheet">
+                <i class="fa-solid fa-table"></i> Copy dán Google Sheet
+              </button>
+              <span id="cases-showing-count" class="text-slate-500 font-medium">Hiển thị 0 hồ sơ</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Case Cards Container -->
+        <div id="cases-list" class="space-y-3.5">
+          <!-- Populated dynamically -->
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 2: LƯU TRỮ & GHI CHÚ NHÂN VIÊN THEO TUẦN / THÁNG                  -->
+  <!-- ===================================================================== -->
+  <section id="view-archive" class="hidden flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
+
+    <!-- Top Period & Staff Filter Bar -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-bold text-navy-900 text-base sm:text-lg flex items-center gap-2">
+            <i class="fa-solid fa-box-archive text-sky-600"></i> Kho Lưu Trữ Hồ Sơ & Nhật Ký Ghi Chú Nhân Viên
+          </h2>
+          <p class="text-xs text-slate-500">Tổng hợp sản lượng hoàn thành, quãng đường di chuyển, tỷ lệ đạt SLA và ghi chú nghiệp vụ theo Tuần / Tháng</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="generateAiPeriodReport()" id="btn-ai-period-report" class="bg-gradient-to-r from-sky-600 to-navy-900 hover:from-sky-500 hover:to-navy-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-sparkles"></i> AI Tổng hợp Báo cáo Kỳ
+          </button>
+          <button onclick="copyZaloPeriodReport()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-copy"></i> Copy Báo cáo Zalo
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Controls -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">Chế độ xem kỳ</label>
+          <select id="archive-mode" onchange="renderArchiveView()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-navy-900">
+            <option value="WEEK">Theo Tuần cụ thể</option>
+            <option value="MONTH">Trọn Tháng</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tháng / Năm</label>
+          <select id="archive-month" onchange="renderArchiveView()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-navy-900">
+            <option value="2026-12" selected>Tháng 12 / 2026</option>
+            <option value="2026-11">Tháng 11 / 2026</option>
+            <option value="2026-10">Tháng 10 / 2026</option>
+          </select>
+        </div>
+
+        <div id="archive-week-wrap">
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">Chọn Tuần</label>
+          <select id="archive-week" onchange="renderArchiveView()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-navy-900">
+            <option value="ALL">Tất cả các tuần trong tháng</option>
+            <option value="W1">Tuần 1 (Ngày 01 - 07)</option>
+            <option value="W2" selected>Tuần 2 (Ngày 08 - 14)</option>
+            <option value="W3">Tuần 3 (Ngày 15 - 21)</option>
+            <option value="W4">Tuần 4 (Ngày 22 - 31)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">Nhân viên SBA</label>
+          <select id="archive-staff" onchange="renderArchiveView()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-navy-900">
+            <option value="ALL">Tất cả Nhân viên</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tìm kiếm lưu trữ</label>
+          <input type="text" id="archive-search" oninput="renderArchiveView()" placeholder="Mã HS, ghi chú, địa chỉ..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+        </div>
+      </div>
+
+      <!-- AI Period Report Box -->
+      <div id="ai-period-report-box" class="hidden p-4 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-navy-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-sparkles text-sky-600"></i> Tổng hợp Đánh giá Hiệu suất Kỳ bởi AI Gemini
+          </span>
+          <button onclick="document.getElementById('ai-period-report-box').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xs">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div id="ai-period-report-text" class="text-xs text-slate-700 whitespace-pre-line leading-relaxed"></div>
+      </div>
+    </div>
+
+    <!-- Staff Performance Summary Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <div class="bg-navy-900 px-5 py-3.5 flex items-center justify-between text-white">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i class="fa-solid fa-chart-column text-sky-400"></i> Bảng Tổng Hợp Sản Lượng & SLA Nhân Viên
+        </h3>
+        <span id="archive-period-badge" class="text-xs bg-navy-800 text-sky-300 px-2.5 py-0.5 rounded-full border border-navy-700">Tháng 12/2026</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px]">
+              <th class="py-3 px-4 font-bold">Nhân viên</th>
+              <th class="py-3 px-3 font-bold text-center">Tổng HS</th>
+              <th class="py-3 px-3 font-bold text-center">Gói 1 (1d)</th>
+              <th class="py-3 px-3 font-bold text-center">Gói 2 (8h)</th>
+              <th class="py-3 px-3 font-bold text-center">Gói 3 (2h)</th>
+              <th class="py-3 px-3 font-bold text-center">Quãng đường</th>
+              <th class="py-3 px-3 font-bold text-center">Đạt SLA</th>
+              <th class="py-3 px-4 font-bold">Danh sách Mã Hồ Sơ</th>
+            </tr>
+          </thead>
+          <tbody id="archive-staff-summary-body" class="divide-y divide-slate-100">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 2-Column Bottom: Archived Cases List & Staff Weekly/Monthly Notes -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Archived Cases (7 cols) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+          <h3 class="font-bold text-navy-900 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-folder-closed text-emerald-600"></i> Hồ Sơ Đã Lưu Trữ Trong Kỳ
+          </h3>
+          <span id="archived-cases-count" class="text-xs font-semibold text-slate-500">0 hồ sơ</span>
+        </div>
+        <div id="archived-cases-list" class="p-4 space-y-3 max-h-[600px] overflow-y-auto">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Staff Weekly/Monthly Notes Journal (5 cols) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+          <h3 class="font-bold text-navy-900 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-clipboard-list text-amber-600"></i> Ghi Chú Hồ Sơ Nhân Viên
+          </h3>
+          <button onclick="openNoteModal()" class="bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1 transition">
+            <i class="fa-solid fa-plus"></i> Thêm ghi chú
+          </button>
+        </div>
+        <div id="staff-notes-list" class="p-4 space-y-3 max-h-[600px] overflow-y-auto">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 3: ĐỒNG BỘ ĐA THIẾT BỊ (PC ↔ MOBILE) & GOOGLE SHEETS / DRIVE      -->
+  <!-- ===================================================================== -->
+  <section id="view-sync" class="hidden flex-1 max-w-[1400px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+      <!-- CARD 1: ĐỒNG BỘ THỜI GIAN THỰC PC ↔ ĐIỆN THOẠI (CLOUD SYNC) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col">
+        <div class="bg-gradient-to-r from-navy-900 to-navy-800 px-5 py-4 text-white flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+              <i class="fa-solid fa-cloud-bolt text-lg"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-base">Đồng Bộ Đám Mây PC ↔ Điện Thoại</h2>
+              <p class="text-xs text-navy-300">Tự động cập nhật tức thì mọi thao tác giữa máy tính & di động</p>
+            </div>
+          </div>
+          <span id="cloud-status-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+            Trực tuyến
+          </span>
+        </div>
+
+        <div class="p-5 space-y-4 flex-1">
+          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+            <div class="font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-circle-check text-emerald-600"></i> Cơ chế đồng bộ đa thiết bị đang hoạt động:
+            </div>
+            <p class="text-emerald-800 leading-relaxed">
+              Chỉ cần mở ứng dụng này trên <strong>máy tính văn phòng</strong> và <strong>điện thoại của nhân viên</strong> cùng nhập chung <strong>Mã Phòng Đồng Bộ (Sync Room ID)</strong> bên dưới. Khi điều phối viên tạo hồ sơ trên PC, điện thoại của anh em ngoài hiện trường sẽ hiện ngay lập tức và ngược lại!
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-navy-900">Mã Phòng Đồng Bộ Nhóm (Workspace Room ID)</label>
+            <div class="flex gap-2">
+              <input type="text" id="sync-room-input" value="SBA-TEAM-HCM" placeholder="VD: SBA-TEAM-HCM" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-navy-900 uppercase focus:ring-2 focus:ring-sky-500 outline-none">
+              <button onclick="changeSyncRoom()" class="bg-navy-900 hover:bg-navy-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow transition shrink-0">
+                Kết nối Phòng
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500">Mặc định tất cả thiết bị mở app đều vào chung phòng <strong class="text-navy-800">SBA-TEAM-HCM</strong>. Bạn có thể đổi mã phòng riêng cho từng chi nhánh.</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-2">
+            <button onclick="copySyncRoomInvite()" class="w-full py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-xs flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-share-nodes"></i> Copy mã phòng gửi Zalo ĐT
+            </button>
+            <button onclick="forcePushAllToCloud()" class="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 border border-slate-300 font-bold text-xs flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-cloud-arrow-up text-sky-600"></i> Đẩy dữ liệu máy này lên Cloud
+            </button>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>Lần đồng bộ Cloud gần nhất:</span>
+            <strong id="last-cloud-sync-time" class="text-navy-900">Vừa xong</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 2: KẾT NỐI 2 CHIỀU VỚI GOOGLE SHEETS & GOOGLE DRIVE -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col">
+        <div class="bg-gradient-to-r from-emerald-800 to-teal-900 px-5 py-4 text-white flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-emerald-200">
+              <i class="fa-solid fa-file-excel text-lg"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-base">Kết Nối 2 Chiều Google Sheets & Drive</h2>
+              <p class="text-xs text-emerald-200">Lưu trữ bảng tính trên Google Drive cá nhân / công ty</p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 text-white">
+            4 Tabs Chuẩn
+          </span>
+        </div>
+
+        <div class="p-5 space-y-4 flex-1">
+          <!-- Google Sheet URL Input -->
+          <div class="space-y-1.5">
+            <label class="block text-xs font-bold text-navy-900">1. Đường dẫn file Google Sheet trên Drive của bạn</label>
+            <div class="flex gap-2">
+              <input type="url" id="gsheet-url-input" placeholder="https://docs.google.com/spreadsheets/d/..." class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+              <button onclick="openUserGoogleSheet()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shrink-0 shadow-sm transition">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Mở Sheet
+              </button>
+            </div>
+          </div>
+
+          <!-- Google Apps Script Webhook URL -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="block text-xs font-bold text-navy-900">2. Webhook Tự động Đồng bộ 2 chiều (Apps Script URL)</label>
+              <button onclick="openAppsScriptModal()" class="text-xs font-bold text-sky-600 hover:underline flex items-center gap-1">
+                <i class="fa-solid fa-code"></i> Lấy mã Apps Script 1-Click
+              </button>
+            </div>
+            <div class="flex gap-2">
+              <input type="url" id="gsheet-webhook-input" placeholder="Dán Web App URL từ Extensions -> Apps Script vào đây..." class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+              <button onclick="saveGoogleSheetConfig()" class="bg-navy-900 hover:bg-navy-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs shrink-0 transition">
+                Lưu Link
+              </button>
+            </div>
+          </div>
+
+          <!-- 2-Way Sync Buttons -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            <button onclick="pushDataToGoogleSheet()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition">
+              <i class="fa-solid fa-upload"></i> Đẩy lên GG Sheet
+            </button>
+            <button onclick="pullDataFromGoogleSheet()" class="py-2.5 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-download"></i> Kéo từ GG Sheet
+            </button>
+            <button onclick="exportFullExcelCsv()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 border border-slate-300 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-file-csv text-emerald-700"></i> Tải file CSV Drive
+            </button>
+          </div>
+
+          <!-- 4 Tabs Schema Info -->
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-[11px] space-y-1">
+            <p class="font-bold text-navy-900">Cấu trúc 4 Sheet tự động tạo trên Google Drive:</p>
+            <div class="flex flex-wrap gap-1.5 pt-0.5">
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-navy-800">DieuPhoi_HoSo</span>
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-navy-800">NhanSu_TuyenDuong</span>
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-navy-800">LuuTru_TuanThang</span>
+              <span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-navy-800">GhiChu_NhatKy</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Quick Backup / Restore JSON -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="text-xs">
+        <span class="font-bold text-navy-900">Quản trị Dữ liệu Hệ thống:</span>
+        <span class="text-slate-500 ml-1">Khôi phục dữ liệu mẫu SBA hoặc xuất bản sao lưu JSON lưu trữ trên Google Drive.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="exportBackupJson()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-semibold border border-slate-300">
+          <i class="fa-solid fa-file-export mr-1"></i> Xuất JSON Backup
+        </button>
+        <button onclick="resetSampleData()" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold border border-sky-200">
+          <i class="fa-solid fa-rotate-right mr-1"></i> Nạp lại dữ liệu mẫu SBA
+        </button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MOBILE BOTTOM NAVIGATION BAR (ONE-HANDED FIELD OPERATION)             -->
+  <!-- ===================================================================== -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-navy-900 text-navy-200 border-t border-navy-800 z-40 grid grid-cols-4 h-16 shadow-2xl">
+    <button onclick="switchMainTab('dispatch')" id="mob-tab-dispatch" class="flex flex-col items-center justify-center gap-1 text-sky-400 font-bold text-[11px]">
+      <i class="fa-solid fa-compass text-base"></i>
+      <span>Điều phối</span>
+    </button>
+    <button onclick="openAiIntakeModal()" class="flex flex-col items-center justify-center gap-1 text-navy-200 hover:text-white font-medium text-[11px]">
+      <i class="fa-solid fa-wand-magic-sparkles text-base text-amber-400"></i>
+      <span>AI Đọc Sổ</span>
+    </button>
+    <button onclick="switchMainTab('archive')" id="mob-tab-archive" class="flex flex-col items-center justify-center gap-1 text-navy-200 hover:text-white font-medium text-[11px]">
+      <i class="fa-solid fa-box-archive text-base"></i>
+      <span>Lưu trữ</span>
+    </button>
+    <button onclick="switchMainTab('sync')" id="mob-tab-sync" class="flex flex-col items-center justify-center gap-1 text-navy-200 hover:text-white font-medium text-[11px]">
+      <i class="fa-solid fa-cloud-arrow-up text-base text-emerald-400"></i>
+      <span>Đồng bộ</span>
+    </button>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: AI ĐỌC GIẤY CHỨNG NHẬN (GCN) / VĂN BẢN & TẠO HỒ SƠ MỚI      -->
+  <!-- ===================================================================== -->
+  <div id="ai-intake-modal" class="fixed inset-0 bg-navy-950/70 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-200 my-4 sm:my-8">
+      <div class="bg-gradient-to-r from-navy-900 to-navy-800 px-5 py-4 flex items-center justify-between text-white">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300">
+            <i class="fa-solid fa-file-contract text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm sm:text-lg">AI Gemini Đọc Giấy Chứng Nhận & Phân Bổ</h3>
+            <p class="text-[11px] sm:text-xs text-navy-300">Tự động đồng bộ ngay lên PC & Điện thoại sau khi lưu</p>
+          </div>
+        </div>
+        <button onclick="closeModal('ai-intake-modal')" class="text-navy-300 hover:text-white p-1.5 rounded-lg transition">
+          <i class="fa-solid fa-xmark text-xl"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-5 max-h-[82vh] overflow-y-auto">
+        <!-- Left Side: Raw Document / GCN Input -->
+        <div class="space-y-3.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase tracking-wider text-navy-800">1. Văn bản / Giấy Chứng Nhận</label>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="fillSampleDocument('gcn')" class="text-[11px] bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold px-2.5 py-1 rounded-lg border border-sky-200 transition">
+                Mẫu Sổ Hồng
+              </button>
+              <button type="button" onclick="fillSampleDocument('zalo')" class="text-[11px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-2.5 py-1 rounded-lg border border-indigo-200 transition">
+                Mẫu Tin Gấp
+              </button>
+            </div>
+          </div>
+
+          <textarea id="raw-doc-input" rows="7" placeholder="Dán nội dung Giấy chứng nhận (Thửa đất, Tờ bản đồ, Địa chỉ thửa đất...), hoặc tin nhắn yêu cầu khảo sát tại đây..." class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white transition"></textarea>
+
+          <!-- Image Upload for GCN OCR via Gemini -->
+          <div class="border-2 border-dashed border-slate-300 rounded-xl p-3 bg-slate-50/70 hover:bg-slate-50 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-camera text-sky-600 text-lg"></i>
+                <div>
+                  <p class="text-xs font-semibold text-navy-800">Chụp / Tải ảnh Giấy Chứng Nhận</p>
+                  <p id="gcn-file-name" class="text-[11px] text-slate-500">AI tự động OCR đọc địa chỉ thửa đất</p>
+                </div>
+              </div>
+              <label class="cursor-pointer bg-white hover:bg-slate-100 text-navy-800 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition shrink-0">
+                Chọn ảnh
+                <input type="file" id="gcn-image-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+              </label>
+            </div>
+            <div id="gcn-image-preview-wrap" class="hidden mt-2 relative">
+              <img id="gcn-image-preview" src="" alt="GCN Preview" class="max-h-28 rounded-lg border border-slate-200 object-contain mx-auto">
+              <button type="button" onclick="clearUploadedImage()" class="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-xs flex items-center justify-center shadow">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="btn-analyze-ai" onclick="analyzeDocumentWithGemini()" class="w-full py-3 bg-gradient-to-r from-sky-600 to-navy-800 hover:from-sky-500 hover:to-navy-700 text-white font-bold rounded-xl shadow-md flex items-center justify-center gap-2 text-xs sm:text-sm transition">
+            <i class="fa-solid fa-sparkles"></i>
+            <span>Phân tích AI Gemini & Đề xuất NV</span>
+          </button>
+        </div>
+
+        <!-- Right Side: Extracted Structured Info -->
+        <form id="case-form" onsubmit="saveNewCase(event)" class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-navy-800">2. Thông tin Hồ sơ & Lộ trình</span>
+            <span id="ai-extract-badge" class="hidden text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
+              <i class="fa-solid fa-check-circle mr-1"></i> AI đã lọc
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Mã Hồ Sơ *</label>
+              <input type="text" id="case-code" required placeholder="S2612008" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-navy-900 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Gói Dịch Vụ (SLA) *</label>
+              <select id="case-package" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-navy-900 outline-none">
+                <option value="1">Gói 1 - 1 ngày (24h)</option>
+                <option value="2">Gói 2 - 8 tiếng</option>
+                <option value="3">Gói 3 - Hỏa tốc 2 tiếng</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Khách hàng / Đặc điểm tài sản *</label>
+            <input type="text" id="case-customer" required placeholder="VD: Nguyễn Văn A - Nhà phố 85m2" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Địa chỉ tài sản chuẩn xác *</label>
+            <input type="text" id="case-address" required placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Hướng / Khu vực *</label>
+              <select id="case-direction" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium outline-none">
+                <option value="Hướng Đông">Hướng Đông (Thủ Đức/ĐN)</option>
+                <option value="Hướng Tây">Hướng Tây (Bình Chánh/LA)</option>
+                <option value="Hướng Bắc">Hướng Bắc (Bình Dương/CC)</option>
+                <option value="Hướng Nam">Hướng Nam (Q7/Nhà Bè)</option>
+                <option value="Trung tâm TP.HCM">Trung tâm TP.HCM</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày, giờ hẹn *</label>
+              <input type="datetime-local" id="case-datetime" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none">
+            </div>
+          </div>
+
+          <!-- AI Smart Recommendation Box -->
+          <div id="ai-recommendation-box" class="hidden p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-navy-900"><i class="fa-solid fa-route text-sky-600 mr-1"></i>Đề xuất AI:</span>
+              <span id="ai-rec-metrics" class="text-[11px] font-bold bg-sky-600 text-white px-2 py-0.5 rounded-md"></span>
+            </div>
+            <p id="ai-rec-reason" class="text-xs text-slate-700 leading-relaxed"></p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Giao Nhân viên</label>
+              <select id="case-staff" onchange="recalculateManualDistance()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-navy-900 outline-none">
+                <option value="">-- Chờ phân bổ --</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Khoảng cách từ HS trước</label>
+              <input type="text" id="case-distance" placeholder="VD: 4.5 km (~12 phút)" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-700 outline-none">
+            </div>
+          </div>
+
+          <div class="pt-2 flex items-center justify-end gap-2">
+            <button type="button" onclick="closeModal('ai-intake-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200">Hủy</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white shadow-md flex items-center gap-1.5">
+              <i class="fa-solid fa-cloud-arrow-up"></i> Lưu & Đồng bộ Ngay
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: AI SMART DISPATCH CHO 1 HỒ SƠ CỤ THỂ                         -->
+  <!-- ===================================================================== -->
+  <div id="ai-dispatch-modal" class="fixed inset-0 bg-navy-950/70 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200">
+      <div class="bg-navy-900 px-5 py-4 flex items-center justify-between text-white">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-wand-magic-sparkles text-sky-400"></i>
+          <h3 class="font-bold text-sm sm:text-base">AI Gemini Tính Khoảng Cách & Chọn Nhân Viên</h3>
+        </div>
+        <button onclick="closeModal('ai-dispatch-modal')" class="text-navy-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div id="ai-dispatch-content" class="p-4 sm:p-5 space-y-4">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: THÊM / CẬP NHẬT NHÂN VIÊN & HƯỚNG ĐANG ĐI                    -->
+  <!-- ===================================================================== -->
+  <div id="staff-modal" class="fixed inset-0 bg-navy-950/70 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="bg-navy-900 px-5 py-4 flex items-center justify-between text-white">
+        <h3 id="staff-modal-title" class="font-bold text-sm sm:text-base flex items-center gap-2">
+          <i class="fa-solid fa-user-tie text-sky-400"></i> Cập nhật Nhân Viên SBA
+        </h3>
+        <button onclick="closeModal('staff-modal')" class="text-navy-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="staff-form" onsubmit="saveStaff(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="staff-id">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Họ và Tên Nhân Viên *</label>
+          <input type="text" id="staff-name" required placeholder="VD: Lê Huy Cường" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Số điện thoại liên hệ</label>
+          <input type="text" id="staff-phone" placeholder="VD: 0909 123 456" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Hướng đang đi / Khu vực phụ trách *</label>
+          <select id="staff-direction" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium outline-none">
+            <option value="Hướng Đông">Hướng Đông (Thủ Đức / Quận 9 / Đồng Nai)</option>
+            <option value="Hướng Tây">Hướng Tây (Bình Tân / Bình Chánh / Long An)</option>
+            <option value="Hướng Bắc">Hướng Bắc (Gò Vấp / Q12 / Bình Dương / Củ Chi)</option>
+            <option value="Hướng Nam">Hướng Nam (Quận 7 / Nhà Bè / Cần Giờ)</option>
+            <option value="Trung tâm TP.HCM">Trung tâm TP.HCM (Q1, Q3, Q5, Q10, Bình Thạnh)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Vị trí hiện tại / Điểm xuất phát *</label>
+          <input type="text" id="staff-location" required placeholder="VD: Ngã tư Thủ Đức, TP. Thủ Đức, TP.HCM" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Trạng thái</label>
+            <select id="staff-status" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none">
+              <option value="Sẵn sàng">Sẵn sàng nhận hồ sơ</option>
+              <option value="Đang di chuyển">Đang di chuyển</option>
+              <option value="Đang khảo sát">Đang khảo sát</option>
+              <option value="Nghỉ phép">Tạm ngưng / Nghỉ</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Quỹ thời gian (giờ)</label>
+            <input type="number" step="0.5" min="0" max="24" id="staff-hours" value="8" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none">
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('staff-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Hủy</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white shadow">Lưu & Đồng bộ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: THÊM GHI CHÚ NHÂN VIÊN THEO TUẦN / THÁNG                     -->
+  <!-- ===================================================================== -->
+  <div id="note-modal" class="fixed inset-0 bg-navy-950/70 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="bg-navy-900 px-5 py-4 flex items-center justify-between text-white">
+        <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-amber-400"></i> Thêm Ghi Chú Hồ Sơ Nhân Viên
+        </h3>
+        <button onclick="closeModal('note-modal')" class="text-navy-300 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="note-form" onsubmit="saveStaffNote(event)" class="p-5 space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nhân viên SBA *</label>
+            <select id="note-staff-id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mã Hồ Sơ liên quan</label>
+            <input type="text" id="note-case-code" placeholder="VD: S2612002" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold uppercase outline-none">
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tháng</label>
+            <select id="note-month" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold">
+              <option value="2026-12">12/2026</option>
+              <option value="2026-11">11/2026</option>
+              <option value="2026-10">10/2026</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tuần</label>
+            <select id="note-week" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold">
+              <option value="W1">Tuần 1</option>
+              <option value="W2" selected>Tuần 2</option>
+              <option value="W3">Tuần 3</option>
+              <option value="W4">Tuần 4</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Phân loại</label>
+            <select id="note-category" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold">
+              <option value="Pháp lý / Quy hoạch">Pháp lý / QH</option>
+              <option value="Tiến độ / Dời lịch">Tiến độ / Dời lịch</option>
+              <option value="Hỗ trợ tuyến">Hỗ trợ tuyến</option>
+              <option value="Tổng kết">Tổng kết</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nội dung ghi chú chi tiết *</label>
+          <textarea id="note-content" rows="4" required placeholder="Ghi chú về hiện trạng thửa đất, quy hoạch, khách hẹn lại giờ, hoặc hỗ trợ đồng nghiệp..." class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none"></textarea>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('note-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Hủy</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white shadow">Lưu Ghi Chú</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: MÃ GOOGLE APPS SCRIPT ĐỒNG BỘ 2 CHIỀU GOOGLE SHEETS          -->
+  <!-- ===================================================================== -->
+  <div id="apps-script-modal" class="fixed inset-0 bg-navy-950/70 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200">
+      <div class="bg-emerald-900 px-5 py-4 flex items-center justify-between text-white">
+        <h3 class="font-bold text-sm sm:text-base flex items-center gap-2">
+          <i class="fa-solid fa-code text-emerald-300"></i> Mã Google Apps Script Đồng Bộ 2 Chiều Google Sheet
+        </h3>
+        <button onclick="closeModal('apps-script-modal')" class="text-emerald-200 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 max-h-[80vh] overflow-y-auto text-xs">
+        <ol class="list-decimal list-inside space-y-1 text-slate-700 bg-emerald-50 p-3 rounded-xl border border-emerald-200">
+          <li>Mở file <strong>Google Sheet</strong> của bạn trên Google Drive.</li>
+          <li>Chọn menu <strong>Tiện ích mở rộng (Extensions) → Apps Script</strong>.</li>
+          <li>Xóa mã cũ và dán toàn bộ đoạn mã bên dưới vào, bấm <strong>Lưu (Save)</strong>.</li>
+          <li>Bấm <strong>Triển khai (Deploy) → Tùy chọn triển khai mới (New deployment) → Ứng dụng web (Web app)</strong>, chọn quyền truy cập <strong>Bất kỳ ai (Anyone)</strong> rồi copy <strong>URL ứng dụng web</strong> dán vào ô Webhook của app.</li>
+        </ol>
+
+        <div class="relative">
+          <button onclick="copyAppsScriptCode()" class="absolute top-2 right-2 bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow">
+            <i class="fa-solid fa-copy mr-1"></i> Copy Mã Script
+          </button>
+          <pre id="apps-script-code-block" class="bg-slate-900 text-emerald-300 p-4 rounded-xl overflow-x-auto text-[11px] leading-relaxed font-mono">function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var payload = JSON.parse(e.postData.contents);
+
+  function writeSheet(name, headers, rows) {
+    var sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+    sheet.clearContents();
+    sheet.appendRow(headers);
+    if (rows && rows.length > 0) {
+      sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+    }
+  }
+
+  if (payload.cases) {
+    writeSheet("DieuPhoi_HoSo",
+      ["Ma_HS", "Khach_Hang", "Dia_Chi", "Huong_Di", "Gio_Hen", "Goi_SLA", "Trang_Thai", "NV_Phu_Trach", "Khoang_Cach", "Ghi_Chu_AI"],
+      payload.cases.map(function(c) {
+        return [c.code, c.customer, c.address, c.direction, c.appointmentTime, "Gói " + c.packageType, c.status, c.staffName || "", c.distanceFromPrev || "", c.aiNote || ""];
+      })
+    );
+  }
+
+  if (payload.staff) {
+    writeSheet("NhanSu_TuyenDuong",
+      ["Ma_NV", "Ho_Ten", "SDT", "Huong_Dang_Di", "Vi_Tri_Hien_Tai", "Trang_Thai", "Quy_Gio"],
+      payload.staff.map(function(s) {
+        return [s.id, s.name, s.phone || "", s.direction, s.currentLocation, s.status, s.remainingHours];
+      })
+    );
+  }
+
+  if (payload.archived) {
+    writeSheet("LuuTru_TuanThang",
+      ["Ma_HS", "Thang", "Tuan", "NV_Thuc_Hien", "Goi_SLA", "Dia_Chi", "Quang_Duong_KM", "Dat_SLA"],
+      payload.archived.map(function(a) {
+        return [a.code, a.month, a.week, a.staffName || "", "Gói " + a.packageType, a.address, a.distanceKm || 0, a.slaMet ? "Đạt" : "Trễ"];
+      })
+    );
+  }
+
+  if (payload.notes) {
+    writeSheet("GhiChu_NhatKy",
+      ["Thang", "Tuan", "Nhan_Vien", "Ma_HS", "Phan_Loai", "Noi_Dung", "Thoi_Gian"],
+      payload.notes.map(function(n) {
+        return [n.month, n.week, n.staffName || "", n.caseCode || "", n.category, n.content, n.createdAt];
+      })
+    );
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ status: "OK", syncedAt: new Date() }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("DieuPhoi_HoSo");
+  var data = sheet ? sheet.getDataRange().getValues() : [];
+  return ContentService.createTextOutput(JSON.stringify({ status: "OK", rows: data }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT: FIREBASE REALTIME SYNC + GEMINI AI + ARCHIVE & NOTES       -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CLOUD REALTIME SYNC (FIREBASE FIRESTORE) + LOCAL STATE
+    // =========================================================================
+    const LOCAL_KEYS = {
+      ROOM: 'valudispatch_sba_room_v2',
+      GSHEET_URL: 'valudispatch_sba_gsheet_url',
+      GSHEET_WEBHOOK: 'valudispatch_sba_gsheet_webhook',
+      CACHE: 'valudispatch_sba_cache_v2'
+    };
+
+    let syncRoomId = localStorage.getItem(LOCAL_KEYS.ROOM) || 'SBA-TEAM-HCM';
+    let staffList = [];
+    let casesList = [];
+    let archivedList = [];
+    let notesList = [];
+    let uploadedGcnBase64 = null;
+    let uploadedGcnMimeType = null;
+
+    let db = null;
+    let currentUser = null;
+    let unsubscribeRoom = null;
+    let isApplyingRemoteUpdate = false;
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'valudispatch-sba';
+    const apiKey = "";
+    const GEMINI_TEXT_MODEL = "gemini-3-flash-preview";
+
+    // Helper: Relative datetime
+    function getRelativeDateTime(hoursOffset) {
+      const d = new Date(Date.now() + hoursOffset * 3600 * 1000);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    // Default SBA Team & Realistic Cases
+    function getDefaultSbaData() {
+      const defaultStaff = [
+        {
+          id: 'SBA01',
+          name: 'Lê Huy Cường',
+          phone: '0908 451 219',
+          direction: 'Hướng Đông',
+          currentLocation: 'Số 120 Võ Văn Ngân, P. Bình Thọ, TP. Thủ Đức, TP.HCM',
+          status: 'Đang di chuyển',
+          remainingHours: 6.5
+        },
+        {
+          id: 'SBA02',
+          name: 'Hồ Văn Thịnh',
+          phone: '0918 772 904',
+          direction: 'Hướng Bắc',
+          currentLocation: 'Đường DT743, P. Tân Đông Hiệp, TP. Dĩ An, Bình Dương',
+          status: 'Sẵn sàng',
+          remainingHours: 8.0
+        },
+        {
+          id: 'SBA03',
+          name: 'Linh Thông',
+          phone: '0933 610 882',
+          direction: 'Hướng Tây',
+          currentLocation: 'Số 450 Kinh Dương Vương, P. An Lạc, Q. Bình Tân, TP.HCM',
+          status: 'Sẵn sàng',
+          remainingHours: 7.5
+        },
+        {
+          id: 'SBA04',
+          name: 'Lê Minh Tiến',
+          phone: '0977 329 510',
+          direction: 'Trung tâm TP.HCM',
+          currentLocation: 'Số 88 Nguyễn Đình Chiểu, P. Đa Kao, Quận 1, TP.HCM',
+          status: 'Đang khảo sát',
+          remainingHours: 5.5
+        },
+        {
+          id: 'SBA05',
+          name: 'Phạm Nguyễn Hoàng Anh Tuấn',
+          phone: '0903 884 115',
+          direction: 'Hướng Nam',
+          currentLocation: 'Số 512 Nguyễn Thị Thập, P. Tân Quy, Quận 7, TP.HCM',
+          status: 'Sẵn sàng',
+          remainingHours: 8.0
+        }
+      ];
+
+      const defaultCases = [
+        {
+          id: 'C01',
+          code: 'S2612001',
+          customer: 'Công ty TNHH Gia Phát - Nhà xưởng & Đất SKC (1.200m2)',
+          address: 'Đường DT743, Phường Tân Đông Hiệp, TP. Dĩ An, Tỉnh Bình Dương',
+          direction: 'Hướng Bắc',
+          appointmentTime: getRelativeDateTime(1.4),
+          packageType: 3, // Gói 3: 2 tiếng
+          status: 'Chờ phân bổ',
+          assignedStaffId: '',
+          distanceFromPrev: '',
+          travelMinutes: null,
+          aiNote: 'Hồ sơ Hỏa tốc Gói 3 (2h) tại Tân Đông Hiệp, Dĩ An. NV Hồ Văn Thịnh đang ở ngay tuyến Dĩ An.'
+        },
+        {
+          id: 'C02',
+          code: 'S2612002',
+          customer: 'Ông Đặng Văn Hùng - Căn hộ Vinhomes Grand Park',
+          address: 'Số 512 Nguyễn Xiển, Phường Long Thạnh Mỹ, TP. Thủ Đức, TP.HCM',
+          direction: 'Hướng Đông',
+          appointmentTime: getRelativeDateTime(2.5),
+          packageType: 2, // Gói 2: 8 tiếng
+          status: 'Đã phân công',
+          assignedStaffId: 'SBA01',
+          distanceFromPrev: '8.2 km',
+          travelMinutes: 20,
+          aiNote: 'Giao cho Lê Huy Cường đang di chuyển trục Võ Văn Ngân - Thủ Đức, cách 8.2km (~20 phút).'
+        },
+        {
+          id: 'C03',
+          code: 'S2612003',
+          customer: 'Bà Ngô Bích Ngọc - Đất ở đô thị (Thửa 218, TBĐ 44 - 110m2)',
+          address: 'Số 1025 Tỉnh Lộ 10, Phường Tân Tạo, Quận Bình Tân, TP.HCM',
+          direction: 'Hướng Tây',
+          appointmentTime: getRelativeDateTime(4.0),
+          packageType: 2,
+          status: 'Chờ phân bổ',
+          assignedStaffId: '',
+          distanceFromPrev: '',
+          travelMinutes: null,
+          aiNote: ''
+        },
+        {
+          id: 'C04',
+          code: 'S2612004',
+          customer: 'Ngân hàng ACB CN Sài Gòn - Nhà phố thương mại mặt tiền',
+          address: 'Số 214 Hai Bà Trưng, Phường Tân Định, Quận 1, TP.HCM',
+          direction: 'Trung tâm TP.HCM',
+          appointmentTime: getRelativeDateTime(1.2),
+          packageType: 3,
+          status: 'Đang đi khảo sát',
+          assignedStaffId: 'SBA04',
+          distanceFromPrev: '1.8 km',
+          travelMinutes: 7,
+          aiNote: 'Lê Minh Tiến đang ở Đa Kao Q1, chỉ cách 1.8km (~7 phút), đảm bảo tiến độ Gói 3 (2 tiếng).'
+        },
+        {
+          id: 'C05',
+          code: 'S2612005',
+          customer: 'Ông Lý Minh Triết - Biệt thự Phú Mỹ Hưng',
+          address: 'Đường Nguyễn Lương Bằng, Phường Tân Phú, Quận 7, TP.HCM',
+          direction: 'Hướng Nam',
+          appointmentTime: getRelativeDateTime(18.0),
+          packageType: 1,
+          status: 'Chờ phân bổ',
+          assignedStaffId: '',
+          distanceFromPrev: '',
+          travelMinutes: null,
+          aiNote: ''
+        }
+      ];
+
+      const defaultArchived = [
+        { id: 'A01', code: 'S2612101', month: '2026-12', week: 'W2', staffId: 'SBA01', packageType: 2, address: '45 Kha Vạn Cân, P. Linh Tây, TP. Thủ Đức', distanceKm: 6.4, slaMet: true },
+        { id: 'A02', code: 'S2612102', month: '2026-12', week: 'W2', staffId: 'SBA01', packageType: 3, address: '18 Xa Lộ Hà Nội, P. Thảo Điền, TP. Thủ Đức', distanceKm: 9.1, slaMet: true },
+        { id: 'A03', code: 'S2612103', month: '2026-12', week: 'W2', staffId: 'SBA02', packageType: 1, address: 'KCN VSIP 1, TP. Thuận An, Bình Dương', distanceKm: 11.5, slaMet: true },
+        { id: 'A04', code: 'S2612104', month: '2026-12', week: 'W2', staffId: 'SBA03', packageType: 2, address: '220 Tên Lửa, P. Bình Trị Đông B, Bình Tân', distanceKm: 4.8, slaMet: true },
+        { id: 'A05', code: 'S2612105', month: '2026-12', week: 'W2', staffId: 'SBA04', packageType: 3, address: '92 Nguyễn Huệ, P. Bến Nghé, Quận 1', distanceKm: 2.3, slaMet: true },
+        { id: 'A06', code: 'S2612106', month: '2026-12', week: 'W2', staffId: 'SBA05', packageType: 1, address: '1400 Huỳnh Tấn Phát, P. Phú Mỹ, Quận 7', distanceKm: 5.7, slaMet: true },
+        { id: 'A07', code: 'S2612088', month: '2026-12', week: 'W1', staffId: 'SBA02', packageType: 2, address: 'P. Dĩ An, TP. Dĩ An, Bình Dương', distanceKm: 7.2, slaMet: true },
+        { id: 'A08', code: 'S2612091', month: '2026-12', week: 'W1', staffId: 'SBA05', packageType: 2, address: 'KDC Trung Sơn, Bình Chánh', distanceKm: 6.9, slaMet: true }
+      ];
+
+      const defaultNotes = [
+        {
+          id: 'N01',
+          month: '2026-12',
+          week: 'W2',
+          staffId: 'SBA01',
+          caseCode: 'S2612102',
+          category: 'Pháp lý / Quy hoạch',
+          content: 'Tài sản mặt tiền Xa Lộ Hà Nội có 12m2 nằm trong lộ giới mở rộng đường, đã đo vẽ thực tế và chụp đủ góc cạnh gửi bộ phận thẩm định giá.',
+          createdAt: '12/12/2026 16:40'
+        },
+        {
+          id: 'N02',
+          month: '2026-12',
+          week: 'W2',
+          staffId: 'SBA02',
+          caseCode: 'S2612103',
+          category: 'Hỗ trợ tuyến',
+          content: 'Hoàn thành cụm 2 hồ sơ tại Thuận An và Dĩ An trong buổi sáng, hỗ trợ nhận thêm hồ sơ hỏa tốc Gói 3 khu vực Tân Đông Hiệp.',
+          createdAt: '13/12/2026 11:15'
+        },
+        {
+          id: 'N03',
+          month: '2026-12',
+          week: 'W2',
+          staffId: 'SBA04',
+          caseCode: 'S2612105',
+          category: 'Tiến độ / Dời lịch',
+          content: 'Khách hàng ban đầu hẹn 14h nhưng dời sang 15h30, đã chủ động sắp xếp khảo sát hồ sơ lân cận Q3 trước để không trễ SLA 2 tiếng.',
+          createdAt: '14/12/2026 09:30'
+        }
+      ];
+
+      return { defaultStaff, defaultCases, defaultArchived, defaultNotes };
+    }
+
+    // Save local cache + Push to Cloud Firestore + Optional Auto-Push to Google Sheet Webhook
+    async function persistState(autoPushSheet = true) {
+      const snapshotData = {
+        staffList,
+        casesList,
+        archivedList,
+        notesList,
+        updatedAt: new Date().toISOString()
+      };
+
+      // 1. Save local fallback cache
+      localStorage.setItem(LOCAL_KEYS.CACHE, JSON.stringify(snapshotData));
+
+      // 2. Push to Firebase Firestore Realtime Sync
+      if (db && currentUser && !isApplyingRemoteUpdate) {
+        try {
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'sba_workspaces', syncRoomId);
+          await setDoc(roomRef, snapshotData);
+          updateSyncIndicators('Đã đồng bộ PC ↔ ĐT');
+        } catch (err) {
+          console.error('Cloud sync error:', err);
+          updateSyncIndicators('Lưu cục bộ (Offline)');
+        }
+      }
+
+      // 3. Auto-push to Google Sheet Webhook if configured
+      const webhookUrl = localStorage.getItem(LOCAL_KEYS.GSHEET_WEBHOOK);
+      if (autoPushSheet && webhookUrl && !isApplyingRemoteUpdate) {
+        pushDataToGoogleSheet(true);
+      }
+    }
+
+    function updateSyncIndicators(label) {
+      const headerText = document.getElementById('header-sync-text');
+      const headerRoom = document.getElementById('header-room-label');
+      const lastSyncEl = document.getElementById('last-cloud-sync-time');
+      const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      if (headerText) headerText.textContent = label;
+      if (headerRoom) headerRoom.textContent = syncRoomId;
+      if (lastSyncEl) lastSyncEl.textContent = `${nowStr} (Phòng ${syncRoomId})`;
+    }
+
+    // Initialize Firebase & Subscribe to Workspace Room
+    async function initCloudSync() {
+      document.getElementById('sync-room-input').value = syncRoomId;
+      document.getElementById('gsheet-url-input').value = localStorage.getItem(LOCAL_KEYS.GSHEET_URL) || '';
+      document.getElementById('gsheet-webhook-input').value = localStorage.getItem(LOCAL_KEYS.GSHEET_WEBHOOK) || '';
+
+      // Load local cache first for zero-latency boot
+      const cached = localStorage.getItem(LOCAL_KEYS.CACHE);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        staffList = parsed.staffList || [];
+        casesList = parsed.casesList || [];
+        archivedList = parsed.archivedList || [];
+        notesList = parsed.notesList || [];
+      } else {
+        const defaults = getDefaultSbaData();
+        staffList = defaults.defaultStaff;
+        casesList = defaults.defaultCases;
+        archivedList = defaults.defaultArchived;
+        notesList = defaults.defaultNotes;
+      }
+      refreshAllUI();
+
+      // Connect Firebase if config available
+      try {
+        if (typeof __firebase_config !== 'undefined') {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            currentUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            currentUser = cred.user;
+          }
+
+          subscribeToSyncRoom(syncRoomId);
+        } else {
+          updateSyncIndicators('Sẵn sàng (Local + Sheet)');
+        }
+      } catch (err) {
+        console.error('Firebase init fallback:', err);
+        updateSyncIndicators('Chế độ Offline + Sheet');
+      }
+    }
+
+    function subscribeToSyncRoom(roomId) {
+      if (!db || !currentUser) return;
+      if (unsubscribeRoom) unsubscribeRoom();
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'sba_workspaces', roomId);
+      unsubscribeRoom = onSnapshot(roomRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          isApplyingRemoteUpdate = true;
+          staffList = data.staffList || [];
+          casesList = data.casesList || [];
+          archivedList = data.archivedList || [];
+          notesList = data.notesList || [];
+          localStorage.setItem(LOCAL_KEYS.CACHE, JSON.stringify(data));
+          refreshAllUI();
+          updateSyncIndicators('Đã đồng bộ PC ↔ ĐT');
+          setTimeout(() => { isApplyingRemoteUpdate = false; }, 200);
+        } else {
+          // Initialize room on Cloud with current data
+          persistState(false);
+        }
+      }, (error) => {
+        console.error('Snapshot listener error:', error);
+        updateSyncIndicators('Mất kết nối Cloud');
+      });
+    }
+
+    window.changeSyncRoom = function() {
+      const input = document.getElementById('sync-room-input').value.trim().toUpperCase();
+      if (!input) {
+        showToast('Vui lòng nhập Mã Phòng Đồng Bộ!', 'warning');
+        return;
+      }
+      syncRoomId = input;
+      localStorage.setItem(LOCAL_KEYS.ROOM, syncRoomId);
+      updateSyncIndicators('Đang chuyển phòng...');
+      if (db && currentUser) {
+        subscribeToSyncRoom(syncRoomId);
+      }
+      showToast(`Đã kết nối vào phòng đồng bộ: ${syncRoomId}`, 'success');
+    };
+
+    window.forcePushAllToCloud = async function() {
+      await persistState(true);
+      showToast(`Đã đẩy toàn bộ dữ liệu lên Cloud phòng ${syncRoomId}!`, 'success');
+    };
+
+    window.triggerManualCloudAndSheetSync = async function() {
+      const icon = document.getElementById('manual-sync-icon');
+      icon.classList.add('fa-spin');
+      await persistState(true);
+      setTimeout(() => icon.classList.remove('fa-spin'), 700);
+      showToast('Đã đồng bộ dữ liệu mới nhất giữa PC, Điện thoại & Google Sheet!', 'success');
+    };
+
+    window.copySyncRoomInvite = function() {
+      const text = `📲 HƯỚNG DẪN ĐỒNG BỘ ĐIỀU PHỐI SBA (PC ↔ ĐIỆN THOẠI)\n- Mã Phòng Đồng Bộ: ${syncRoomId}\n- Mở ứng dụng ValuDispatch AI trên điện thoại, vào mục "Đồng bộ" và nhập mã phòng "${syncRoomId}" để nhận hồ sơ và cập nhật hướng đi trực tiếp!`;
+      copyTextToClipboard(text, 'Đã sao chép hướng dẫn & Mã phòng gửi Zalo cho anh em!');
+    };
+
+    // =========================================================================
+    // 2. GOOGLE SHEETS & GOOGLE DRIVE 2-WAY INTEGRATION
+    // =========================================================================
+    window.saveGoogleSheetConfig = function() {
+      const sheetUrl = document.getElementById('gsheet-url-input').value.trim();
+      const webhookUrl = document.getElementById('gsheet-webhook-input').value.trim();
+      localStorage.setItem(LOCAL_KEYS.GSHEET_URL, sheetUrl);
+      localStorage.setItem(LOCAL_KEYS.GSHEET_WEBHOOK, webhookUrl);
+      showToast('Đã lưu cấu hình liên kết Google Sheets & Drive!', 'success');
+    };
+
+    window.openUserGoogleSheet = function() {
+      const url = document.getElementById('gsheet-url-input').value.trim();
+      if (url) {
+        window.open(url, '_blank');
+      } else {
+        window.open('https://sheets.new', '_blank');
+        showToast('Đang mở Google Sheet mới trên Drive của bạn. Hãy copy link dán lại vào app!', 'info');
+      }
+    };
+
+    window.pushDataToGoogleSheet = async function(silent = false) {
+      const webhookUrl = document.getElementById('gsheet-webhook-input').value.trim() || localStorage.getItem(LOCAL_KEYS.GSHEET_WEBHOOK);
+      if (!webhookUrl) {
+        if (!silent) showToast('Vui lòng dán URL Apps Script Webhook trước hoặc dùng nút "Copy dán Google Sheet"!', 'warning');
+        return;
+      }
+
+      const payload = {
+        cases: casesList.map(c => ({
+          ...c,
+          staffName: staffList.find(s => s.id === c.assignedStaffId)?.name || ''
+        })),
+        staff: staffList,
+        archived: archivedList.map(a => ({
+          ...a,
+          staffName: staffList.find(s => s.id === a.staffId)?.name || ''
+        })),
+        notes: notesList.map(n => ({
+          ...n,
+          staffName: staffList.find(s => s.id === n.staffId)?.name || ''
+        }))
+      };
+
+      try {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!silent) showToast('Đã đẩy đồng bộ 4 bảng dữ liệu lên Google Sheet thành công!', 'success');
+      } catch (err) {
+        if (!silent) showToast('Lỗi kết nối tới Webhook Google Sheet. Hãy kiểm tra lại URL triển khai.', 'warning');
+      }
+    };
+
+    window.pullDataFromGoogleSheet = async function() {
+      const webhookUrl = document.getElementById('gsheet-webhook-input').value.trim() || localStorage.getItem(LOCAL_KEYS.GSHEET_WEBHOOK);
+      if (!webhookUrl) {
+        showToast('Vui lòng nhập URL Apps Script Webhook trước khi kéo dữ liệu từ Google Sheet!', 'warning');
+        return;
+      }
+      try {
+        const res = await fetch(webhookUrl);
+        const data = await res.json();
+        if (data && data.rows && data.rows.length > 1) {
+          showToast(`Đã kết nối Google Sheet thành công (Tìm thấy ${data.rows.length - 1} dòng hồ sơ trên Sheet)!`, 'success');
+        } else {
+          showToast('Google Sheet hiện chưa có dữ liệu mới.', 'info');
+        }
+      } catch (err) {
+        showToast('Không thể đọc dữ liệu từ Webhook (Hãy đảm bảo quyền truy cập Web App là "Anyone").', 'warning');
+      }
+    };
+
+    window.copyCasesToGoogleSheetTSV = function() {
+      const headers = ['Mã Hồ Sơ', 'Khách Hàng / Tài Sản', 'Địa Chỉ Thửa Đất', 'Hướng Đi', 'Ngày Giờ Hẹn', 'Gói SLA', 'Trạng Thái', 'Nhân Viên Phụ Trách', 'Khoảng Cách', 'Ghi Chú AI'];
+      const rows = casesList.map(c => {
+        const staffName = staffList.find(s => s.id === c.assignedStaffId)?.name || 'Chưa phân công';
+        return [
+          c.code,
+          c.customer.replace(/\t|\n/g, ' '),
+          c.address.replace(/\t|\n/g, ' '),
+          c.direction,
+          formatDisplayDateTime(c.appointmentTime),
+          `Gói ${c.packageType}`,
+          c.status,
+          staffName,
+          c.distanceFromPrev || '',
+          (c.aiNote || '').replace(/\t|\n/g, ' ')
+        ].join('\t');
+      });
+      const tsv = [headers.join('\t'), ...rows].join('\n');
+      copyTextToClipboard(tsv, 'Đã copy bảng dữ liệu! Mở Google Sheet và nhấn Ctrl+V (Dán) là tự chia cột chuẩn.');
+    };
+
+    window.exportFullExcelCsv = function() {
+      const headers = ['Ma_HS', 'Khach_Hang', 'Dia_Chi', 'Huong_Di', 'Ngay_Gio_Hen', 'Goi_SLA', 'Trang_Thai', 'Nhan_Vien', 'Khoang_Cach', 'Ghi_Chu_AI'];
+      const rows = casesList.map(c => {
+        const staffName = staffList.find(s => s.id === c.assignedStaffId)?.name || 'Chua phan cong';
+        return [
+          c.code, c.customer, c.address, c.direction, formatDisplayDateTime(c.appointmentTime),
+          `Goi ${c.packageType}`, c.status, staffName, c.distanceFromPrev || '', c.aiNote || ''
+        ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(',');
+      });
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SBA_DieuPhoi_HoSo_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      showToast('Đã xuất file CSV chuẩn UTF-8 để tải lên Google Drive / Google Sheets!', 'success');
+    };
+
+    window.exportBackupJson = function() {
+      const backup = { syncRoomId, exportedAt: new Date().toISOString(), staffList, casesList, archivedList, notesList };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ValuDispatch_SBA_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('Đã tải xuống file sao lưu JSON!', 'success');
+    };
+
+    window.openAppsScriptModal = function() {
+      openModal('apps-script-modal');
+    };
+
+    window.copyAppsScriptCode = function() {
+      const code = document.getElementById('apps-script-code-block').textContent;
+      copyTextToClipboard(code, 'Đã copy mã Google Apps Script! Hãy dán vào Extensions -> Apps Script trên Google Sheet.');
+    };
+
+    // =========================================================================
+    // 3. GEMINI AI ENGINE (GCN OCR, DISTANCE CALCULATION, PERIOD REPORT)
+    // =========================================================================
+    async function callGeminiAPI(payload) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TEXT_MODEL}:generateContent?key=${apiKey}`;
+      const delays = [1000, 2000, 4000, 8000];
+
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const data = await response.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Empty response');
+          return text;
+        } catch (err) {
+          if (attempt === delays.length) throw err;
+          await new Promise(res => setTimeout(res, delays[attempt]));
+        }
+      }
+    }
+
+    window.handleImageUpload = function(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      document.getElementById('gcn-file-name').textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const dataUrl = e.target.result;
+        uploadedGcnMimeType = file.type || 'image/png';
+        uploadedGcnBase64 = dataUrl.split(',')[1];
+        document.getElementById('gcn-image-preview').src = dataUrl;
+        document.getElementById('gcn-image-preview-wrap').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.clearUploadedImage = function() {
+      uploadedGcnBase64 = null;
+      uploadedGcnMimeType = null;
+      document.getElementById('gcn-image-input').value = '';
+      document.getElementById('gcn-file-name').textContent = 'AI tự động OCR đọc địa chỉ thửa đất';
+      document.getElementById('gcn-image-preview-wrap').classList.add('hidden');
+    };
+
+    window.fillSampleDocument = function(type) {
+      const textarea = document.getElementById('raw-doc-input');
+      if (type === 'gcn') {
+        textarea.value = `GIẤY CHỨNG NHẬN QUYỀN SỬ DỤNG ĐẤT, QUYỀN SỞ HỮU NHÀ Ở VÀ TÀI SẢN KHÁC GẮN LIỀN VỚI ĐẤT
+Chủ sở hữu: Ông Lê Văn Cường & Bà Trần Thị Mai
+Thửa đất số: 458, Tờ bản đồ số: 22
+Địa chỉ thửa đất: Số 78/14 Đường Lê Văn Việt, Phường Tăng Nhơn Phú A, Thành phố Thủ Đức, Thành phố Hồ Chí Minh.
+Diện tích: 95,5 m2. Mục đích sử dụng: Đất ở tại đô thị.
+Ghi chú điều phối: Khách hàng hẹn khảo sát sau 2 tiếng nữa, yêu cầu hoàn thành chứng thư trong vòng 8 tiếng (Gói 2).`;
+      } else {
+        textarea.value = `Nhờ team SBA điều phối nhận gấp hồ sơ S2612099 cho Ngân hàng Vietcombank!
+Khách hàng: Công ty TNHH Cơ Khí Tân Tiến.
+Tài sản thẩm định: Nhà xưởng tại Khu công nghiệp Sóng Thần 2, Phường Tân Đông Hiệp, TP. Dĩ An, Tỉnh Bình Dương.
+Khách đang đợi ở cổng bảo vệ, hẹn khảo sát sau 1 tiếng nữa. Cần hồ sơ HỎA TỐC 2 tiếng (Gói 3)!`;
+      }
+      showToast('Đã nạp mẫu văn bản. Bấm "Phân tích AI Gemini" để trích xuất!', 'info');
+    };
+
+    window.analyzeDocumentWithGemini = async function() {
+      const rawText = document.getElementById('raw-doc-input').value.trim();
+      if (!rawText && !uploadedGcnBase64) {
+        showToast('Vui lòng dán nội dung văn bản/GCN hoặc chụp ảnh sổ hồng trước!', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btn-analyze-ai');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>AI Gemini đang đọc GCN & tính khoảng cách...</span>`;
+
+      try {
+        const staffContext = staffList.map(s => ({
+          id: s.id,
+          name: s.name,
+          direction: s.direction,
+          currentLocation: s.currentLocation,
+          status: s.status,
+          remainingHours: s.remainingHours,
+          activeCasesCount: casesList.filter(c => c.assignedStaffId === s.id && c.status !== 'Hoàn thành').length
+        }));
+
+        const prompt = `Bạn là chuyên gia điều phối thẩm định giá SBA tại TP.HCM và các tỉnh lân cận (Bình Dương, Đồng Nai, Long An).
+Thời gian hiện tại: ${new Date().toISOString()}.
+Hãy đọc kỹ nội dung văn bản / Giấy chứng nhận (GCN) (và hình ảnh đính kèm nếu có) để trích xuất:
+1. code: Mã hồ sơ (nếu không có, tự sinh dạng S2612XXX).
+2. customerSummary: Tên khách hàng + loại tài sản/diện tích ngắn gọn.
+3. exactAddress: Địa chỉ tài sản chuẩn xác đầy đủ.
+4. direction: Thuộc 1 trong 5 hướng: "Hướng Đông", "Hướng Tây", "Hướng Bắc", "Hướng Nam", "Trung tâm TP.HCM".
+5. appointmentDateTime: Thời gian hẹn định dạng YYYY-MM-DDTHH:mm (mặc định sau hiện tại 2 tiếng nếu không ghi).
+6. packageType: 1 (1 ngày), 2 (8 tiếng), hoặc 3 (Hỏa tốc 2 tiếng).
+7. Đối chiếu vị trí hiện tại & hướng đang đi của danh sách nhân viên SBA dưới đây để chọn người tối ưu nhất, ước tính khoảng cách (km) và thời gian di chuyển (phút):
+${JSON.stringify(staffContext, null, 2)}
+
+Văn bản:
+"""
+${rawText}
+"""`;
+
+        const userParts = [{ text: prompt }];
+        if (uploadedGcnBase64) {
+          userParts.push({ inlineData: { mimeType: uploadedGcnMimeType, data: uploadedGcnBase64 } });
+        }
+
+        const payload = {
+          contents: [{ role: 'user', parts: userParts }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                code: { type: "STRING" },
+                customerSummary: { type: "STRING" },
+                exactAddress: { type: "STRING" },
+                direction: { type: "STRING" },
+                appointmentDateTime: { type: "STRING" },
+                packageType: { type: "INTEGER" },
+                recommendedStaffId: { type: "STRING" },
+                estimatedDistanceKm: { type: "NUMBER" },
+                estimatedTravelMinutes: { type: "INTEGER" },
+                reasoning: { type: "STRING" }
+              },
+              required: ["code", "customerSummary", "exactAddress", "direction", "appointmentDateTime", "packageType", "recommendedStaffId", "estimatedDistanceKm", "estimatedTravelMinutes", "reasoning"]
+            }
+          }
+        };
+
+        const responseText = await callGeminiAPI(payload);
+        const result = JSON.parse(responseText);
+
+        document.getElementById('case-code').value = result.code || `S2612${Math.floor(100 + Math.random() * 900)}`;
+        document.getElementById('case-customer').value = result.customerSummary || '';
+        document.getElementById('case-address').value = result.exactAddress || '';
+
+        const dirSelect = document.getElementById('case-direction');
+        if ([...dirSelect.options].some(o => o.value === result.direction)) dirSelect.value = result.direction;
+        if (result.appointmentDateTime && result.appointmentDateTime.length >= 16) {
+          document.getElementById('case-datetime').value = result.appointmentDateTime.slice(0, 16);
+        }
+        if ([1, 2, 3].includes(result.packageType)) document.getElementById('case-package').value = String(result.packageType);
+
+        populateStaffDropdowns();
+        const staffSelect = document.getElementById('case-staff');
+        if (result.recommendedStaffId && [...staffSelect.options].some(o => o.value === result.recommendedStaffId)) {
+          staffSelect.value = result.recommendedStaffId;
+        }
+
+        document.getElementById('case-distance').value = `${result.estimatedDistanceKm} km (~${result.estimatedTravelMinutes} phút)`;
+
+        const recStaff = staffList.find(s => s.id === result.recommendedStaffId);
+        const recBox = document.getElementById('ai-recommendation-box');
+        recBox.classList.remove('hidden');
+        document.getElementById('ai-rec-metrics').textContent = `${result.estimatedDistanceKm} km • ~${result.estimatedTravelMinutes} phút`;
+        document.getElementById('ai-rec-reason').innerHTML = `<strong>Đề xuất: ${recStaff ? recStaff.name : result.recommendedStaffId}</strong> — ${result.reasoning}`;
+        document.getElementById('ai-extract-badge').classList.remove('hidden');
+
+        showToast('AI Gemini đã bóc tách GCN và tính xong khoảng cách di chuyển!', 'success');
+      } catch (error) {
+        fallbackLocalExtract(rawText);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    };
+
+    function fallbackLocalExtract(rawText) {
+      const codeMatch = rawText.match(/S\d{6,8}/i);
+      document.getElementById('case-code').value = codeMatch ? codeMatch[0].toUpperCase() : `S2612${Math.floor(100 + Math.random() * 899)}`;
+      const addrMatch = rawText.match(/Địa chỉ(?: thửa đất)?:\s*([^\n]+)/i);
+      const extractedAddr = addrMatch ? addrMatch[1].trim() : rawText.slice(0, 100);
+      document.getElementById('case-address').value = extractedAddr;
+      document.getElementById('case-customer').value = 'Khách hàng thẩm định tài sản (Trích xuất nhanh)';
+      document.getElementById('case-datetime').value = getRelativeDateTime(2);
+
+      let pkg = '1';
+      if (/gói 3|hỏa tốc|2 tiếng/i.test(rawText)) pkg = '3';
+      else if (/gói 2|8 tiếng/i.test(rawText)) pkg = '2';
+      document.getElementById('case-package').value = pkg;
+
+      let dir = 'Trung tâm TP.HCM';
+      if (/thủ đức|quận 9|đồng nai|biên hòa/i.test(rawText)) dir = 'Hướng Đông';
+      else if (/bình dương|dĩ an|thuận an|củ chi|quận 12|gò vấp/i.test(rawText)) dir = 'Hướng Bắc';
+      else if (/bình tân|bình chánh|long an/i.test(rawText)) dir = 'Hướng Tây';
+      else if (/quận 7|nhà bè/i.test(rawText)) dir = 'Hướng Nam';
+      document.getElementById('case-direction').value = dir;
+
+      const bestStaff = staffList.find(s => s.direction === dir && s.status !== 'Nghỉ phép') || staffList[0];
+      if (bestStaff) {
+        document.getElementById('case-staff').value = bestStaff.id;
+        const est = estimateGeoDistance(bestStaff.currentLocation, extractedAddr, bestStaff.direction, dir);
+        document.getElementById('case-distance').value = `${est.km} km (~${est.minutes} phút)`;
+        const recBox = document.getElementById('ai-recommendation-box');
+        recBox.classList.remove('hidden');
+        document.getElementById('ai-rec-metrics').textContent = `${est.km} km • ~${est.minutes} phút`;
+        document.getElementById('ai-rec-reason').innerHTML = `<strong>Đề xuất: ${bestStaff.name}</strong> — Cùng tuyến <b>${bestStaff.direction}</b>, khoảng cách ước tính ${est.km} km (~${est.minutes} phút).`;
+      }
+      document.getElementById('ai-extract-badge').classList.remove('hidden');
+      showToast('Đã trích xuất nhanh thông tin từ văn bản!', 'info');
+    }
+
+    window.openAiDispatchForCase = async function(caseId) {
+      const targetCase = casesList.find(c => c.id === caseId);
+      if (!targetCase) return;
+
+      const modal = document.getElementById('ai-dispatch-modal');
+      const content = document.getElementById('ai-dispatch-content');
+      openModal('ai-dispatch-modal');
+
+      content.innerHTML = `
+        <div class="py-8 text-center space-y-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center mx-auto text-lg">
+            <i class="fa-solid fa-sparkles fa-spin"></i>
+          </div>
+          <p class="font-bold text-navy-900 text-sm">AI Gemini đang tính khoảng cách & thời gian di chuyển...</p>
+          <p class="text-xs text-slate-500">${targetCase.address}</p>
+        </div>
+      `;
+
+      try {
+        const staffPayload = staffList.map(s => {
+          const staffCases = casesList.filter(c => c.assignedStaffId === s.id && c.status !== 'Hoàn thành');
+          const lastCase = staffCases[staffCases.length - 1];
+          return {
+            id: s.id,
+            name: s.name,
+            direction: s.direction,
+            lastKnownAddress: lastCase ? lastCase.address : s.currentLocation,
+            status: s.status,
+            remainingHours: s.remainingHours,
+            workload: staffCases.length
+          };
+        });
+
+        const prompt = `Xếp hạng top 3 nhân viên SBA phù hợp nhất cho hồ sơ ${targetCase.code} tại địa chỉ "${targetCase.address}" (${targetCase.direction}, Gói ${targetCase.packageType}, giờ hẹn ${targetCase.appointmentTime}). Tính khoảng cách km và thời gian di chuyển (phút) từ vị trí hiện tại của họ: ${JSON.stringify(staffPayload)}`;
+
+        const payload = {
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                recommendations: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      staffId: { type: "STRING" },
+                      distanceKm: { type: "NUMBER" },
+                      travelMinutes: { type: "INTEGER" },
+                      explanation: { type: "STRING" }
+                    },
+                    required: ["staffId", "distanceKm", "travelMinutes", "explanation"]
+                  }
+                }
+              },
+              required: ["recommendations"]
+            }
+          }
+        };
+
+        const rawJson = await callGeminiAPI(payload);
+        const parsed = JSON.parse(rawJson);
+        renderAiDispatchChoices(targetCase, parsed.recommendations || []);
+      } catch (err) {
+        const ranked = staffList
+          .filter(s => s.status !== 'Nghỉ phép')
+          .map(s => {
+            const est = estimateGeoDistance(s.currentLocation, targetCase.address, s.direction, targetCase.direction);
+            return {
+              staffId: s.id,
+              distanceKm: est.km,
+              travelMinutes: est.minutes,
+              explanation: s.direction === targetCase.direction
+                ? `Cùng tuyến ${s.direction}, xuất phát từ ${s.currentLocation}, cách ${est.km} km (~${est.minutes} phút).`
+                : `Khác tuyến (${s.direction}), khoảng cách ${est.km} km (~${est.minutes} phút).`
+            };
+          })
+          .sort((a, b) => a.distanceKm - b.distanceKm)
+          .slice(0, 3);
+        renderAiDispatchChoices(targetCase, ranked);
+      }
+    };
+
+    function renderAiDispatchChoices(targetCase, recommendations) {
+      const content = document.getElementById('ai-dispatch-content');
+      const cardsHtml = recommendations.map((rec, idx) => {
+        const staff = staffList.find(s => s.id === rec.staffId);
+        if (!staff) return '';
+        const isTop = idx === 0;
+        return `
+          <div class="p-3.5 rounded-xl border ${isTop ? 'bg-sky-50/80 border-sky-400 ring-1 ring-sky-400' : 'bg-white border-slate-200'} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                ${isTop ? '<span class="bg-sky-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">TỐI ƯU NHẤT</span>' : `<span class="bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full">#${idx + 1}</span>`}
+                <span class="font-bold text-navy-900 text-sm">${staff.name}</span>
+              </div>
+              <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">
+                ${rec.distanceKm} km • ~${rec.travelMinutes} phút
+              </span>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed">${rec.explanation}</p>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[11px] text-slate-500 truncate max-w-[60%]">${staff.direction}</span>
+              <button onclick="confirmAssignCase('${targetCase.id}', '${staff.id}', '${rec.distanceKm} km', ${rec.travelMinutes}, '${rec.explanation.replace(/'/g, "\\'")}')" class="bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                Giao hồ sơ này
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      content.innerHTML = `
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-1">
+          <div class="font-bold text-navy-900">Hồ sơ: ${targetCase.code} — Gói ${targetCase.packageType}</div>
+          <div class="text-slate-600"><i class="fa-solid fa-map-pin text-red-500 mr-1"></i> ${targetCase.address}</div>
+        </div>
+        <div class="space-y-2.5 max-h-[55vh] overflow-y-auto">${cardsHtml}</div>
+      `;
+    }
+
+    window.batchAiAutoAssign = async function() {
+      const pendingCases = casesList.filter(c => c.status === 'Chờ phân bổ');
+      if (pendingCases.length === 0) {
+        showToast('Không có hồ sơ nào đang ở trạng thái "Chờ phân bổ".', 'info');
+        return;
+      }
+      const activeStaff = staffList.filter(s => s.status !== 'Nghỉ phép');
+      if (activeStaff.length === 0) return;
+
+      pendingCases.sort((a, b) => b.packageType - a.packageType);
+      pendingCases.forEach(c => {
+        let bestStaff = null;
+        let bestEst = null;
+        let bestScore = -999;
+
+        activeStaff.forEach(s => {
+          const est = estimateGeoDistance(s.currentLocation, c.address, s.direction, c.direction);
+          const workload = casesList.filter(item => item.assignedStaffId === s.id && item.status !== 'Hoàn thành').length;
+          let score = 100 - est.km * 2 - workload * 15 + (s.direction === c.direction ? 35 : 0);
+          if (score > bestScore) {
+            bestScore = score;
+            bestStaff = s;
+            bestEst = est;
+          }
+        });
+
+        if (bestStaff && bestEst) {
+          c.assignedStaffId = bestStaff.id;
+          c.status = 'Đã phân công';
+          c.distanceFromPrev = `${bestEst.km} km`;
+          c.travelMinutes = bestEst.minutes;
+          c.aiNote = `AI tự xếp cho ${bestStaff.name} (${bestStaff.direction}), cách ${bestEst.km} km (~${bestEst.minutes} phút).`;
+          bestStaff.currentLocation = c.address;
+          bestStaff.direction = c.direction;
+        }
+      });
+
+      await persistState(true);
+      refreshAllUI();
+      showToast(`AI đã phân bổ & đồng bộ ${pendingCases.length} hồ sơ lên PC & Điện thoại!`, 'success');
+    };
+
+    // =========================================================================
+    // 4. ARCHIVE & WEEKLY/MONTHLY NOTES + AI PERIOD REPORT
+    // =========================================================================
+    window.archiveCompletedCase = async function(caseId) {
+      const idx = casesList.findIndex(c => c.id === caseId);
+      if (idx === -1) return;
+      const c = casesList[idx];
+
+      const now = new Date();
+      const monthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const day = now.getDate();
+      const weekStr = day <= 7 ? 'W1' : day <= 14 ? 'W2' : day <= 21 ? 'W3' : 'W4';
+      const kmMatch = (c.distanceFromPrev || '').match(/([\d.]+)/);
+
+      archivedList.unshift({
+        id: 'A' + Date.now(),
+        code: c.code,
+        month: monthStr,
+        week: weekStr,
+        staffId: c.assignedStaffId || (staffList[0]?.id || ''),
+        packageType: c.packageType,
+        address: c.address,
+        distanceKm: kmMatch ? parseFloat(kmMatch[1]) : 5.0,
+        slaMet: true
+      });
+
+      casesList.splice(idx, 1);
+      await persistState(true);
+      refreshAllUI();
+      showToast(`Đã chuyển hồ sơ ${c.code} vào Kho Lưu Trữ (${weekStr} - ${monthStr})!`, 'success');
+    };
+
+    window.openNoteModal = function() {
+      const sel = document.getElementById('note-staff-id');
+      sel.innerHTML = staffList.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      document.getElementById('note-form').reset();
+      document.getElementById('note-month').value = document.getElementById('archive-month').value;
+      const wk = document.getElementById('archive-week').value;
+      if (wk !== 'ALL') document.getElementById('note-week').value = wk;
+      openModal('note-modal');
+    };
+
+    window.saveStaffNote = async function(event) {
+      event.preventDefault();
+      const newNote = {
+        id: 'N' + Date.now(),
+        staffId: document.getElementById('note-staff-id').value,
+        caseCode: document.getElementById('note-case-code').value.trim().toUpperCase(),
+        month: document.getElementById('note-month').value,
+        week: document.getElementById('note-week').value,
+        category: document.getElementById('note-category').value,
+        content: document.getElementById('note-content').value.trim(),
+        createdAt: new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
+      };
+
+      notesList.unshift(newNote);
+      await persistState(true);
+      closeModal('note-modal');
+      renderArchiveView();
+      showToast('Đã lưu ghi chú nhân viên & đồng bộ lên Cloud!', 'success');
+    };
+
+    window.deleteStaffNote = async function(noteId) {
+      notesList = notesList.filter(n => n.id !== noteId);
+      await persistState(true);
+      renderArchiveView();
+      showToast('Đã xóa ghi chú.', 'warning');
+    };
+
+    function getFilteredArchiveData() {
+      const mode = document.getElementById('archive-mode').value;
+      const month = document.getElementById('archive-month').value;
+      const week = document.getElementById('archive-week').value;
+      const staffId = document.getElementById('archive-staff').value;
+      const search = document.getElementById('archive-search').value.toLowerCase().trim();
+
+      document.getElementById('archive-week-wrap').style.opacity = mode === 'MONTH' ? '0.45' : '1';
+      document.getElementById('archive-week').disabled = mode === 'MONTH';
+
+      const filterFn = (item) => {
+        if (item.month !== month) return false;
+        if (mode === 'WEEK' && week !== 'ALL' && item.week !== week) return false;
+        if (staffId !== 'ALL' && item.staffId !== staffId) return false;
+        if (search) {
+          const hay = `${item.code || ''} ${item.caseCode || ''} ${item.address || ''} ${item.content || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      };
+
+      return {
+        mode, month, week,
+        filteredArchived: archivedList.filter(filterFn),
+        filteredNotes: notesList.filter(filterFn)
+      };
+    }
+
+    window.renderArchiveView = function() {
+      const { mode, month, week, filteredArchived, filteredNotes } = getFilteredArchiveData();
+      const periodLabel = mode === 'MONTH' ? `Trọn Tháng ${month}` : `${week === 'ALL' ? 'Tất cả tuần' : 'Tuần ' + week.replace('W', '')} • Tháng ${month}`;
+      document.getElementById('archive-period-badge').textContent = periodLabel;
+
+      // Render Staff Summary Table
+      const tbody = document.getElementById('archive-staff-summary-body');
+      tbody.innerHTML = staffList.map(s => {
+        const items = filteredArchived.filter(a => a.staffId === s.id);
+        const p1 = items.filter(i => i.packageType === 1).length;
+        const p2 = items.filter(i => i.packageType === 2).length;
+        const p3 = items.filter(i => i.packageType === 3).length;
+        const totalKm = items.reduce((sum, i) => sum + (Number(i.distanceKm) || 0), 0).toFixed(1);
+        const slaCount = items.filter(i => i.slaMet).length;
+        const slaPct = items.length > 0 ? Math.round((slaCount / items.length) * 100) : 100;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-bold text-navy-900">${s.name}</td>
+            <td class="py-3 px-3 text-center font-extrabold text-sky-700">${items.length}</td>
+            <td class="py-3 px-3 text-center">${p1}</td>
+            <td class="py-3 px-3 text-center">${p2}</td>
+            <td class="py-3 px-3 text-center font-bold text-red-600">${p3}</td>
+            <td class="py-3 px-3 text-center font-semibold">${totalKm} km</td>
+            <td class="py-3 px-3 text-center">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">${slaPct}%</span>
+            </td>
+            <td class="py-3 px-4">
+              <div class="flex flex-wrap gap-1">
+                ${items.length > 0 ? items.map(i => `<span class="px-2 py-0.5 rounded bg-navy-100 text-navy-900 font-bold text-[11px]">${i.code}</span>`).join('') : '<span class="text-slate-400">Chưa có HS lưu trữ</span>'}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Render Archived Cases
+      document.getElementById('archived-cases-count').textContent = `${filteredArchived.length} hồ sơ`;
+      const archContainer = document.getElementById('archived-cases-list');
+      if (filteredArchived.length === 0) {
+        archContainer.innerHTML = `<p class="text-center py-8 text-xs text-slate-400">Chưa có hồ sơ lưu trữ nào trong kỳ này.</p>`;
+      } else {
+        archContainer.innerHTML = filteredArchived.map(a => {
+          const st = staffList.find(s => s.id === a.staffId);
+          return `
+            <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="bg-navy-900 text-white font-bold px-2.5 py-0.5 rounded-lg">${a.code}</span>
+                  ${getPackageBadgeHtml(a.packageType)}
+                  <span class="text-[11px] font-semibold text-slate-500">${a.week} • ${a.month}</span>
+                </div>
+                <p class="text-slate-700 font-medium">${a.address}</p>
+                <p class="text-[11px] text-slate-500">Thực hiện: <strong class="text-navy-900">${st ? st.name : a.staffId}</strong> • Quãng đường: <strong>${a.distanceKm} km</strong></p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
+                <i class="fa-solid fa-circle-check mr-1"></i>Đạt SLA
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render Staff Notes
+      const notesContainer = document.getElementById('staff-notes-list');
+      if (filteredNotes.length === 0) {
+        notesContainer.innerHTML = `<p class="text-center py-8 text-xs text-slate-400">Chưa có ghi chú nào cho kỳ này. Bấm "+ Thêm ghi chú".</p>`;
+      } else {
+        notesContainer.innerHTML = filteredNotes.map(n => {
+          const st = staffList.find(s => s.id === n.staffId);
+          return `
+            <div class="p-3.5 rounded-xl border border-amber-200/80 bg-amber-50/40 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-navy-900">${st ? st.name : n.staffId}</span>
+                  ${n.caseCode ? `<span class="px-2 py-0.5 rounded bg-navy-800 text-white font-bold text-[10px]">${n.caseCode}</span>` : ''}
+                  <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold text-[10px]">${n.category}</span>
+                </div>
+                <button onclick="deleteStaffNote('${n.id}')" class="text-slate-400 hover:text-red-600"><i class="fa-solid fa-trash-can"></i></button>
+              </div>
+              <p class="text-slate-700 leading-relaxed">${n.content}</p>
+              <div class="text-[10px] text-slate-400 flex justify-between">
+                <span>Kỳ: ${n.week} / ${n.month}</span>
+                <span>${n.createdAt}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    };
+
+    window.generateAiPeriodReport = async function() {
+      const { mode, month, week, filteredArchived, filteredNotes } = getFilteredArchiveData();
+      const box = document.getElementById('ai-period-report-box');
+      const textEl = document.getElementById('ai-period-report-text');
+      box.classList.remove('hidden');
+      textEl.textContent = 'AI Gemini đang tổng hợp số liệu sản lượng và nhật ký ghi chú...';
+
+      const summaryData = staffList.map(s => {
+        const items = filteredArchived.filter(a => a.staffId === s.id);
+        const notes = filteredNotes.filter(n => n.staffId === s.id);
+        return {
+          name: s.name,
+          totalCases: items.length,
+          pkg3Count: items.filter(i => i.packageType === 3).length,
+          totalKm: items.reduce((acc, i) => acc + (Number(i.distanceKm) || 0), 0),
+          notes: notes.map(n => `[${n.caseCode}] ${n.content}`)
+        };
+      });
+
+      try {
+        const prompt = `Viết báo cáo tổng kết ngắn gọn, chuyên nghiệp cho nhóm thẩm định giá SBA (${mode === 'MONTH' ? 'Tháng ' + month : week + ' - ' + month}) dựa trên dữ liệu sau, có đánh giá điểm sáng và lưu ý pháp lý/tiến độ: ${JSON.stringify(summaryData)}`;
+        const payload = { contents: [{ role: 'user', parts: [{ text: prompt }] }] };
+        const result = await callGeminiAPI(payload);
+        textEl.textContent = result;
+      } catch (err) {
+        const lines = summaryData.map(d => `• ${d.name}: Hoàn thành ${d.totalCases} HS (${d.pkg3Count} HS Gói 3), di chuyển ${d.totalKm.toFixed(1)} km.`);
+        textEl.textContent = `BÁO CÁO TỔNG HỢP KỲ (${month} - ${week}):\n` + lines.join('\n');
+      }
+    };
+
+    window.copyZaloPeriodReport = function() {
+      const { mode, month, week, filteredArchived, filteredNotes } = getFilteredArchiveData();
+      const title = `📊 BÁO CÁO ĐIỀU PHỐI & LƯU TRỮ SBA (${mode === 'MONTH' ? 'THÁNG ' + month : week + ' - ' + month})`;
+      const staffLines = staffList.map(s => {
+        const items = filteredArchived.filter(a => a.staffId === s.id);
+        const km = items.reduce((sum, i) => sum + (Number(i.distanceKm) || 0), 0).toFixed(1);
+        return `- ${s.name}: ${items.length} HS (${km} km) ${items.length ? '[' + items.map(i => i.code).join(', ') + ']' : ''}`;
+      }).join('\n');
+
+      const noteLines = filteredNotes.slice(0, 5).map(n => {
+        const st = staffList.find(s => s.id === n.staffId)?.name || '';
+        return `• ${st} (${n.caseCode || 'Chung'}): ${n.content}`;
+      }).join('\n');
+
+      const fullText = `${title}\nTổng hồ sơ hoàn thành lưu trữ: ${filteredArchived.length} HS\n\n1. SẢN LƯỢNG NHÂN SỰ:\n${staffLines}\n\n2. GHI CHÚ NGHIỆP VỤ NỔI BẬT:\n${noteLines || '(Không có ghi chú phát sinh)'}`;
+      copyTextToClipboard(fullText, 'Đã sao chép Báo cáo chuẩn Zalo! Bạn có thể dán gửi nhóm ngay.');
+    };
+
+    // =========================================================================
+    // 5. GEOSPATIAL HEURISTIC & CRUD HANDLERS
+    // =========================================================================
+    function estimateGeoDistance(fromAddr, toAddr, fromDir, toDir) {
+      const a = (fromAddr || '').toLowerCase();
+      const b = (toAddr || '').toLowerCase();
+      if (a === b) return { km: 0.5, minutes: 3 };
+
+      const keywords = ['thủ đức', 'dĩ an', 'biên hòa', 'quận 1', 'quận 7', 'bình tân', 'bình chánh', 'thủ dầu một', 'tân đông hiệp', 'long an', 'gò vấp', 'quận 12'];
+      let sameDistrict = keywords.some(kw => a.includes(kw) && b.includes(kw));
+
+      let km = 12.5;
+      if (sameDistrict) km = Number((2.2 + Math.random() * 4.2).toFixed(1));
+      else if (fromDir === toDir) km = Number((6.5 + Math.random() * 6.5).toFixed(1));
+      else if (fromDir === 'Trung tâm TP.HCM' || toDir === 'Trung tâm TP.HCM') km = Number((10.5 + Math.random() * 7.5).toFixed(1));
+      else km = Number((17.0 + Math.random() * 12.0).toFixed(1));
+
+      const minutes = Math.max(8, Math.round((km / 26) * 60));
+      return { km, minutes };
+    }
+
+    window.recalculateManualDistance = function() {
+      const staffId = document.getElementById('case-staff').value;
+      const addr = document.getElementById('case-address').value;
+      const dir = document.getElementById('case-direction').value;
+      if (!staffId) {
+        document.getElementById('case-distance').value = '';
+        return;
+      }
+      const staff = staffList.find(s => s.id === staffId);
+      if (staff) {
+        const est = estimateGeoDistance(staff.currentLocation, addr, staff.direction, dir);
+        document.getElementById('case-distance').value = `${est.km} km (~${est.minutes} phút)`;
+      }
+    };
+
+    window.confirmAssignCase = async function(caseId, staffId, distanceStr, travelMinutes, explanation) {
+      const c = casesList.find(item => item.id === caseId);
+      const s = staffList.find(item => item.id === staffId);
+      if (!c || !s) return;
+
+      c.assignedStaffId = staffId;
+      c.status = 'Đã phân công';
+      c.distanceFromPrev = distanceStr;
+      c.travelMinutes = travelMinutes;
+      c.aiNote = explanation;
+
+      s.direction = c.direction;
+      s.currentLocation = c.address;
+      if (s.status === 'Sẵn sàng') s.status = 'Đang di chuyển';
+
+      await persistState(true);
+      closeModal('ai-dispatch-modal');
+      refreshAllUI();
+      showToast(`Đã giao ${c.code} cho ${s.name} & đồng bộ sang điện thoại!`, 'success');
+    };
+
+    window.quickClaimCase = async function(caseId, staffId) {
+      if (!staffId) return;
+      const c = casesList.find(item => item.id === caseId);
+      const s = staffList.find(item => item.id === staffId);
+      if (!c || !s) return;
+
+      const est = estimateGeoDistance(s.currentLocation, c.address, s.direction, c.direction);
+      c.assignedStaffId = s.id;
+      c.status = 'Đang đi khảo sát';
+      c.distanceFromPrev = `${est.km} km`;
+      c.travelMinutes = est.minutes;
+      c.aiNote = `${s.name} đã nhận hồ sơ trên thiết bị di động. Lộ trình từ vị trí trước: ${est.km} km (~${est.minutes} phút).`;
+
+      s.direction = c.direction;
+      s.currentLocation = c.address;
+      s.status = 'Đang đi khảo sát';
+
+      await persistState(true);
+      refreshAllUI();
+      showToast(`${s.name} đã nhận hồ sơ ${c.code}! Hướng đi cập nhật: ${s.direction}.`, 'success');
+    };
+
+    window.updateCaseStatus = async function(caseId, newStatus) {
+      const c = casesList.find(item => item.id === caseId);
+      if (!c) return;
+      c.status = newStatus;
+
+      if (newStatus === 'Hoàn thành' && c.assignedStaffId) {
+        const s = staffList.find(st => st.id === c.assignedStaffId);
+        if (s && casesList.filter(item => item.assignedStaffId === s.id && item.status !== 'Hoàn thành').length === 0) {
+          s.status = 'Sẵn sàng';
+        }
+      }
+
+      await persistState(true);
+      refreshAllUI();
+      showToast(`Cập nhật ${c.code} → ${newStatus} (Đã đồng bộ)`, 'info');
+    };
+
+    window.deleteCase = async function(caseId) {
+      casesList = casesList.filter(c => c.id !== caseId);
+      await persistState(true);
+      refreshAllUI();
+      showToast('Đã xóa hồ sơ.', 'warning');
+    };
+
+    window.saveNewCase = async function(event) {
+      event.preventDefault();
+      const code = document.getElementById('case-code').value.trim().toUpperCase();
+      const packageType = parseInt(document.getElementById('case-package').value, 10);
+      const customer = document.getElementById('case-customer').value.trim();
+      const address = document.getElementById('case-address').value.trim();
+      const direction = document.getElementById('case-direction').value;
+      const appointmentTime = document.getElementById('case-datetime').value;
+      const assignedStaffId = document.getElementById('case-staff').value;
+      const distanceRaw = document.getElementById('case-distance').value.trim();
+
+      let distanceFromPrev = '';
+      let travelMinutes = null;
+      if (distanceRaw) {
+        const kmMatch = distanceRaw.match(/([\d.]+)\s*km/i);
+        const minMatch = distanceRaw.match(/(\d+)\s*phút/i);
+        distanceFromPrev = kmMatch ? `${kmMatch[1]} km` : distanceRaw;
+        travelMinutes = minMatch ? parseInt(minMatch[1], 10) : null;
+      }
+
+      const recReasonEl = document.getElementById('ai-rec-reason');
+      const aiNote = !document.getElementById('ai-recommendation-box').classList.contains('hidden') ? recReasonEl.textContent : '';
+
+      const newCase = {
+        id: 'C' + Date.now(),
+        code, customer, address, direction, appointmentTime, packageType,
+        status: assignedStaffId ? 'Đã phân công' : 'Chờ phân bổ',
+        assignedStaffId, distanceFromPrev, travelMinutes, aiNote
+      };
+
+      if (assignedStaffId) {
+        const staff = staffList.find(s => s.id === assignedStaffId);
+        if (staff) {
+          staff.direction = direction;
+          staff.currentLocation = address;
+          if (staff.status === 'Sẵn sàng') staff.status = 'Đang di chuyển';
+        }
+      }
+
+      casesList.unshift(newCase);
+      await persistState(true);
+      closeModal('ai-intake-modal');
+      refreshAllUI();
+      showToast(`Đã tạo & đồng bộ hồ sơ ${code} lên PC & Điện thoại!`, 'success');
+    };
+
+    window.openStaffModal = function(staffId = null) {
+      const title = document.getElementById('staff-modal-title');
+      document.getElementById('staff-form').reset();
+
+      if (staffId) {
+        const s = staffList.find(item => item.id === staffId);
+        if (!s) return;
+        title.innerHTML = `<i class="fa-solid fa-user-pen text-sky-400"></i> Cập nhật Nhân Viên & Hướng đi`;
+        document.getElementById('staff-id').value = s.id;
+        document.getElementById('staff-name').value = s.name;
+        document.getElementById('staff-phone').value = s.phone || '';
+        document.getElementById('staff-direction').value = s.direction;
+        document.getElementById('staff-location').value = s.currentLocation;
+        document.getElementById('staff-status').value = s.status;
+        document.getElementById('staff-hours').value = s.remainingHours;
+      } else {
+        title.innerHTML = `<i class="fa-solid fa-user-plus text-sky-400"></i> Thêm Nhân Viên SBA`;
+        document.getElementById('staff-id').value = '';
+      }
+      openModal('staff-modal');
+    };
+
+    window.saveStaff = async function(event) {
+      event.preventDefault();
+      const id = document.getElementById('staff-id').value;
+      const name = document.getElementById('staff-name').value.trim();
+      const phone = document.getElementById('staff-phone').value.trim();
+      const direction = document.getElementById('staff-direction').value;
+      const currentLocation = document.getElementById('staff-location').value.trim();
+      const status = document.getElementById('staff-status').value;
+      const remainingHours = parseFloat(document.getElementById('staff-hours').value) || 8;
+
+      if (id) {
+        const idx = staffList.findIndex(s => s.id === id);
+        if (idx !== -1) staffList[idx] = { ...staffList[idx], name, phone, direction, currentLocation, status, remainingHours };
+      } else {
+        staffList.push({
+          id: 'SBA' + String(staffList.length + 1).padStart(2, '0'),
+          name, phone, direction, currentLocation, status, remainingHours
+        });
+      }
+
+      await persistState(true);
+      closeModal('staff-modal');
+      refreshAllUI();
+      showToast(`Đã lưu & đồng bộ thông tin của ${name}!`, 'success');
+    };
+
+    window.quickUpdateStaffDirection = async function(staffId, newDirection) {
+      const s = staffList.find(item => item.id === staffId);
+      if (!s) return;
+      s.direction = newDirection;
+      await persistState(true);
+      refreshAllUI();
+      showToast(`Đã cập nhật hướng đi của ${s.name} → ${newDirection}`, 'info');
+    };
+
+    window.resetSampleData = async function() {
+      const defaults = getDefaultSbaData();
+      staffList = defaults.defaultStaff;
+      casesList = defaults.defaultCases;
+      archivedList = defaults.defaultArchived;
+      notesList = defaults.defaultNotes;
+      await persistState(true);
+      refreshAllUI();
+      showToast('Đã khôi phục dữ liệu mẫu SBA & đồng bộ lên Cloud!', 'success');
+    };
+
+    // =========================================================================
+    // 6. UI RENDERING & NAVIGATION
+    // =========================================================================
+    window.switchMainTab = function(tabName) {
+      ['dispatch', 'archive', 'sync'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+
+        const deskBtn = document.getElementById(`nav-tab-${t}`);
+        if (deskBtn) {
+          if (t === tabName) {
+            deskBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition flex items-center gap-1.5';
+          } else {
+            deskBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-navy-200 hover:text-white hover:bg-navy-800 transition flex items-center gap-1.5';
+          }
+        }
+
+        const mobBtn = document.getElementById(`mob-tab-${t}`);
+        if (mobBtn) {
+          if (t === tabName) {
+            mobBtn.classList.add('text-sky-400', 'font-bold');
+            mobBtn.classList.remove('text-navy-200', 'font-medium');
+          } else {
+            mobBtn.classList.remove('text-sky-400', 'font-bold');
+            mobBtn.classList.add('text-navy-200', 'font-medium');
+          }
+        }
+      });
+
+      if (tabName === 'archive') renderArchiveView();
+    };
+
+    function getPackageBadgeHtml(pkg) {
+      if (pkg === 3) {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-red-600 text-white shadow-sm"><i class="fa-solid fa-bolt"></i> Gói 3 (2h)</span>`;
+      }
+      if (pkg === 2) {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-amber-500 text-white shadow-sm"><i class="fa-solid fa-gauge-high"></i> Gói 2 (8h)</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-600 text-white shadow-sm"><i class="fa-solid fa-calendar-check"></i> Gói 1 (1d)</span>`;
+    }
+
+    function getStatusBadgeHtml(status) {
+      switch (status) {
+        case 'Chờ phân bổ':
+          return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">Chờ phân bổ</span>`;
+        case 'Đã phân công':
+          return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 border border-sky-300">Đã phân công</span>`;
+        case 'Đang đi khảo sát':
+          return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-300"><i class="fa-solid fa-motorcycle mr-1"></i>Đang đi KS</span>`;
+        case 'Hoàn thành':
+          return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300"><i class="fa-solid fa-check mr-1"></i>Hoàn thành</span>`;
+        default:
+          return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${status}</span>`;
+      }
+    }
+
+    function formatDisplayDateTime(dtStr) {
+      if (!dtStr) return 'Chưa rõ';
+      const d = new Date(dtStr);
+      if (isNaN(d.getTime())) return dtStr;
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())} • ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+    }
+
+    function evaluateCaseAlert(c) {
+      if (c.status === 'Hoàn thành') return null;
+      const now = new Date();
+      const appt = new Date(c.appointmentTime);
+      const diffMinutes = (appt - now) / (1000 * 60);
+
+      if (c.travelMinutes && diffMinutes > 0 && c.travelMinutes > diffMinutes) {
+        return { level: 'danger', message: `Cảnh báo xung đột: Di chuyển (~${c.travelMinutes}p) > thời gian còn lại (${Math.round(diffMinutes)}p)!` };
+      }
+      if (diffMinutes < 0) {
+        return { level: 'danger', message: `Quá giờ hẹn khảo sát ${Math.abs(Math.round(diffMinutes))} phút!` };
+      }
+      if (c.packageType === 3 && diffMinutes <= 120) {
+        return { level: 'danger', message: `HỎA TỐC GÓI 3 (2H): Còn ${Math.round(diffMinutes)} phút tới giờ hẹn!` };
+      }
+      if (c.packageType === 2 && diffMinutes <= 180) {
+        return { level: 'warning', message: `Sắp tới hạn Gói 2 (8H): Còn ${Math.floor(diffMinutes / 60)}h ${Math.round(diffMinutes % 60)}p.` };
+      }
+      return null;
+    }
+
+    function renderKPIs() {
+      const total = casesList.length;
+      const pending = casesList.filter(c => c.status === 'Chờ phân bổ').length;
+      const inProgress = casesList.filter(c => c.status === 'Đã phân công' || c.status === 'Đang đi khảo sát').length;
+      const urgentPkg3 = casesList.filter(c => c.packageType === 3 && c.status !== 'Hoàn thành').length;
+      const availableStaff = staffList.filter(s => s.status === 'Sẵn sàng' || s.status === 'Đang di chuyển').length;
+
+      document.getElementById('kpi-container').innerHTML = `
+        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-medium text-slate-500">Hồ Sơ Đang Xử Lý</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-navy-900 mt-0.5">${total}</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-navy-100 text-navy-800 flex items-center justify-center"><i class="fa-solid fa-folder-open"></i></div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-amber-200 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-medium text-amber-700">Chờ Phân Bổ</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-0.5">${pending}</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-hourglass-half"></i></div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-red-200 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-medium text-red-700">Gói 3 Hỏa Tốc (2h)</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-red-600 mt-0.5">${urgentPkg3}</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center"><i class="fa-solid fa-bolt"></i></div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-sky-200 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-medium text-sky-700">Đang Khảo Sát</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-sky-600 mt-0.5">${inProgress}</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center"><i class="fa-solid fa-route"></i></div>
+        </div>
+        <div class="col-span-2 lg:col-span-1 bg-white p-3.5 rounded-2xl shadow-sm border border-emerald-200 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-medium text-emerald-700">NV SBA Khả Dụng</p>
+            <p class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5">${availableStaff}<span class="text-xs font-normal text-slate-400">/${staffList.length}</span></p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-user-check"></i></div>
+        </div>
+      `;
+    }
+
+    function renderStaffList() {
+      const container = document.getElementById('staff-list');
+      document.getElementById('staff-count-badge').textContent = `${staffList.length} NV`;
+
+      container.innerHTML = staffList.map(s => {
+        const heldCases = casesList.filter(c => c.assignedStaffId === s.id && c.status !== 'Hoàn thành');
+        const statusDot = s.status === 'Sẵn sàng' ? 'bg-emerald-500' : s.status === 'Đang di chuyển' ? 'bg-sky-500' : s.status === 'Đang khảo sát' ? 'bg-indigo-500' : 'bg-slate-400';
+
+        return `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:shadow-md transition space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full bg-navy-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  ${s.name.split(' ').slice(-2).map(w => w[0]).join('').toUpperCase()}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="font-bold text-navy-900 text-xs sm:text-sm truncate">${s.name}</h3>
+                    <span class="w-2 h-2 rounded-full ${statusDot} shrink-0"></span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">${s.status} • Quỹ TG: <strong class="text-navy-700">${s.remainingHours}h</strong></p>
+                </div>
+              </div>
+              <button onclick="openStaffModal('${s.id}')" class="text-slate-400 hover:text-navy-800 p-1 rounded-lg"><i class="fa-solid fa-pen-to-square text-xs"></i></button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+              <span class="text-[11px] font-semibold text-slate-500 shrink-0"><i class="fa-solid fa-compass text-sky-600 mr-1"></i>Hướng đi:</span>
+              <select onchange="quickUpdateStaffDirection('${s.id}', this.value)" class="text-xs font-bold text-navy-800 bg-transparent focus:outline-none text-right cursor-pointer">
+                <option value="Hướng Đông" ${s.direction === 'Hướng Đông' ? 'selected' : ''}>Hướng Đông (Thủ Đức/ĐN)</option>
+                <option value="Hướng Tây" ${s.direction === 'Hướng Tây' ? 'selected' : ''}>Hướng Tây (Bình Chánh/LA)</option>
+                <option value="Hướng Bắc" ${s.direction === 'Hướng Bắc' ? 'selected' : ''}>Hướng Bắc (Bình Dương/CC)</option>
+                <option value="Hướng Nam" ${s.direction === 'Hướng Nam' ? 'selected' : ''}>Hướng Nam (Q7/Nhà Bè)</option>
+                <option value="Trung tâm TP.HCM" ${s.direction === 'Trung tâm TP.HCM' ? 'selected' : ''}>Trung tâm TP.HCM</option>
+              </select>
+            </div>
+
+            <div class="text-[11px] text-slate-600 flex items-start gap-1.5">
+              <i class="fa-solid fa-location-crosshairs text-sky-600 mt-0.5 shrink-0"></i>
+              <span class="line-clamp-2">${s.currentLocation}</span>
+            </div>
+
+            <div class="flex items-center justify-between pt-1 border-t border-slate-200/70 text-[11px]">
+              <span class="text-slate-500">Hồ sơ đang giữ:</span>
+              ${heldCases.length > 0
+                ? `<div class="flex flex-wrap gap-1 justify-end">${heldCases.map(hc => `<span class="bg-navy-100 text-navy-900 font-bold px-2 py-0.5 rounded-md">${hc.code}</span>`).join('')}</div>`
+                : `<span class="text-emerald-600 font-semibold">Trống lịch</span>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.renderCases = function() {
+      const search = document.getElementById('filter-search').value.toLowerCase().trim();
+      const filterStaff = document.getElementById('filter-staff').value;
+      const filterDirection = document.getElementById('filter-direction').value;
+      const filterPackage = document.getElementById('filter-package').value;
+      const filterStatus = document.getElementById('filter-status').value;
+      const filterDate = document.getElementById('filter-date').value;
+
+      const filtered = casesList.filter(c => {
+        if (search && !`${c.code} ${c.customer} ${c.address}`.toLowerCase().includes(search)) return false;
+        if (filterStaff === 'UNASSIGNED' && c.assignedStaffId) return false;
+        if (filterStaff !== 'ALL' && filterStaff !== 'UNASSIGNED' && c.assignedStaffId !== filterStaff) return false;
+        if (filterDirection !== 'ALL' && c.direction !== filterDirection) return false;
+        if (filterPackage !== 'ALL' && String(c.packageType) !== filterPackage) return false;
+        if (filterStatus !== 'ALL' && c.status !== filterStatus) return false;
+        if (filterDate && !c.appointmentTime.startsWith(filterDate)) return false;
+        return true;
+      });
+
+      document.getElementById('cases-showing-count').textContent = `${filtered.length}/${casesList.length} hồ sơ`;
+      const container = document.getElementById('cases-list');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
+            <i class="fa-solid fa-folder-open text-3xl text-slate-300"></i>
+            <p class="font-bold text-navy-900 text-sm">Không tìm thấy hồ sơ phù hợp</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(c => {
+        const assignedStaff = staffList.find(s => s.id === c.assignedStaffId);
+        const alert = evaluateCaseAlert(c);
+        const isUrgentCard = alert && alert.level === 'danger';
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address)}`;
+
+        const quickClaimOptions = staffList
+          .filter(s => s.status !== 'Nghỉ phép')
+          .map(s => `<option value="${s.id}">⚡ Nhận HS: ${s.name}</option>`)
+          .join('');
+
+        return `
+          <article class="bg-white rounded-2xl shadow-sm border ${isUrgentCard ? 'border-red-400 pulse-urgent' : 'border-slate-200/90'} p-3.5 sm:p-5 transition hover:shadow-md space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span class="bg-navy-900 text-white font-extrabold text-xs sm:text-sm px-2.5 py-1 rounded-xl tracking-wide">${c.code}</span>
+                ${getPackageBadgeHtml(c.packageType)}
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-navy-50 text-navy-800 border border-navy-200">
+                  <i class="fa-solid fa-compass text-sky-600"></i> ${c.direction}
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${getStatusBadgeHtml(c.status)}
+                <button onclick="deleteCase('${c.id}')" class="text-slate-400 hover:text-red-600 p-1 rounded-lg"><i class="fa-solid fa-trash-can text-xs"></i></button>
+              </div>
+            </div>
+
+            ${alert ? `
+              <div class="px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 ${alert.level === 'danger' ? 'bg-red-50 text-red-800 border border-red-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+                <i class="fa-solid fa-triangle-exclamation ${alert.level === 'danger' ? 'text-red-600' : 'text-amber-600'}"></i>
+                <span>${alert.message}</span>
+              </div>
+            ` : ''}
+
+            <div class="space-y-1">
+              <h3 class="font-bold text-navy-950 text-sm sm:text-base">${c.customer}</h3>
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-xs sm:text-sm text-slate-600 flex items-start gap-1.5">
+                  <i class="fa-solid fa-location-dot text-red-500 mt-1 shrink-0"></i>
+                  <span>${c.address}</span>
+                </p>
+                <a href="${mapsUrl}" target="_blank" class="shrink-0 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition" title="Mở Google Maps chỉ đường trên điện thoại">
+                  <i class="fa-solid fa-diamond-turn-right"></i> Bản đồ
+                </a>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200/70 text-xs">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-sky-600 shrink-0"><i class="fa-regular fa-clock"></i></div>
+                <div>
+                  <p class="text-[10px] text-slate-500">Ngày, giờ hẹn</p>
+                  <p class="font-bold text-navy-900">${formatDisplayDateTime(c.appointmentTime)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-indigo-600 shrink-0"><i class="fa-solid fa-route"></i></div>
+                <div>
+                  <p class="text-[10px] text-slate-500">Khoảng cách HS trước</p>
+                  <p class="font-bold text-navy-900">${c.distanceFromPrev ? `${c.distanceFromPrev} ${c.travelMinutes ? `(~${c.travelMinutes}p)` : ''}` : '<span class="text-slate-400 font-normal">Chưa tính</span>'}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-emerald-600 shrink-0"><i class="fa-solid fa-user-tie"></i></div>
+                <div>
+                  <p class="text-[10px] text-slate-500">Nhân viên SBA</p>
+                  <p class="font-bold text-navy-900 truncate">${assignedStaff ? assignedStaff.name : '<span class="text-amber-600">Chưa giao</span>'}</p>
+                </div>
+              </div>
+            </div>
+
+            ${c.aiNote ? `
+              <div class="text-xs bg-sky-50/70 text-navy-800 px-3 py-2 rounded-xl border border-sky-200/80 flex items-start gap-2">
+                <i class="fa-solid fa-sparkles text-sky-600 mt-0.5 shrink-0"></i>
+                <span>${c.aiNote}</span>
+              </div>
+            ` : ''}
+
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <button onclick="openAiDispatchForCase('${c.id}')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm transition">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  <span>${assignedStaff ? 'AI Đổi NV' : 'AI Phân bổ'}</span>
+                </button>
+
+                <select onchange="if(this.value) { quickClaimCase('${c.id}', this.value); this.value=''; }" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold px-2.5 py-1.5 rounded-xl cursor-pointer outline-none">
+                  <option value="">⚡ Nhận hồ sơ nhanh...</option>
+                  ${quickClaimOptions}
+                </select>
+
+                ${c.status === 'Hoàn thành' ? `
+                  <button onclick="archiveCompletedCase('${c.id}')" class="bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1 shadow-sm transition">
+                    <i class="fa-solid fa-box-archive text-amber-400"></i> Lưu trữ tuần/tháng
+                  </button>
+                ` : ''}
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <select onchange="updateCaseStatus('${c.id}', this.value)" class="bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 outline-none cursor-pointer">
+                  <option value="Chờ phân bổ" ${c.status === 'Chờ phân bổ' ? 'selected' : ''}>Chờ phân bổ</option>
+                  <option value="Đã phân công" ${c.status === 'Đã phân công' ? 'selected' : ''}>Đã phân công</option>
+                  <option value="Đang đi khảo sát" ${c.status === 'Đang đi khảo sát' ? 'selected' : ''}>Đang đi khảo sát</option>
+                  <option value="Hoàn thành" ${c.status === 'Hoàn thành' ? 'selected' : ''}>Hoàn thành</option>
+                </select>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    };
+
+    function populateStaffDropdowns() {
+      const optionsHtml = staffList.map(s => `<option value="${s.id}">${s.name} (${s.direction})</option>`).join('');
+
+      const filterSelect = document.getElementById('filter-staff');
+      const curF = filterSelect.value;
+      filterSelect.innerHTML = `<option value="ALL">Tất cả Nhân viên</option><option value="UNASSIGNED">Chưa phân công</option>${optionsHtml}`;
+      if ([...filterSelect.options].some(o => o.value === curF)) filterSelect.value = curF;
+
+      const caseStaffSelect = document.getElementById('case-staff');
+      if (caseStaffSelect) {
+        const curC = caseStaffSelect.value;
+        caseStaffSelect.innerHTML = `<option value="">-- Chờ phân bổ --</option>${optionsHtml}`;
+        if ([...caseStaffSelect.options].some(o => o.value === curC)) caseStaffSelect.value = curC;
+      }
+
+      const archStaffSelect = document.getElementById('archive-staff');
+      if (archStaffSelect) {
+        const curA = archStaffSelect.value;
+        archStaffSelect.innerHTML = `<option value="ALL">Tất cả Nhân viên</option>${optionsHtml}`;
+        if ([...archStaffSelect.options].some(o => o.value === curA)) archStaffSelect.value = curA;
+      }
+    }
+
+    window.resetFilters = function() {
+      document.getElementById('filter-search').value = '';
+      document.getElementById('filter-staff').value = 'ALL';
+      document.getElementById('filter-direction').value = 'ALL';
+      document.getElementById('filter-package').value = 'ALL';
+      document.getElementById('filter-status').value = 'ALL';
+      document.getElementById('filter-date').value = '';
+      renderCases();
+    };
+
+    // Modal & Clipboard Helpers
+    window.openAiIntakeModal = function() {
+      document.getElementById('case-form').reset();
+      document.getElementById('raw-doc-input').value = '';
+      clearUploadedImage();
+      document.getElementById('ai-recommendation-box').classList.add('hidden');
+      document.getElementById('ai-extract-badge').classList.add('hidden');
+      document.getElementById('case-code').value = `S2612${String(casesList.length + 1).padStart(3, '0')}`;
+      document.getElementById('case-datetime').value = getRelativeDateTime(2);
+      populateStaffDropdowns();
+      openModal('ai-intake-modal');
+    };
+
+    window.openModal = function(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    };
+
+    window.closeModal = function(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    };
+
+    function copyTextToClipboard(text, toastMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(toastMsg, 'success');
+    }
+
+    window.showToast = function(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-900 border-emerald-500 text-white',
+        warning: 'bg-amber-900 border-amber-500 text-white',
+        info: 'bg-navy-900 border-sky-400 text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check text-emerald-400',
+        warning: 'fa-triangle-exclamation text-amber-400',
+        info: 'fa-circle-info text-sky-400'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border-l-4 text-xs font-medium transition-all ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i><span class="leading-snug">${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3800);
+    };
+
+    function refreshAllUI() {
+      populateStaffDropdowns();
+      renderKPIs();
+      renderStaffList();
+      renderCases();
+      if (!document.getElementById('view-archive').classList.contains('hidden')) {
+        renderArchiveView();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCloudSync();
+    });
+  </script>
+</body>
+</html>
