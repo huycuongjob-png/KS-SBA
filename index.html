@@ -3,111 +3,157 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Điều Phối Hồ Sơ HSO - GitHub & Google Sheets</title>
+  <title>Điều Phối & Phân Hồ Sơ HSO - AI Gemini</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen pb-14">
-  <header class="bg-slate-900 text-white px-4 py-3.5 sticky top-0 z-10 shadow">
-    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-16">
+  <!-- Header -->
+  <header class="bg-slate-900 text-white px-4 py-3.5 sticky top-0 z-20 shadow-md">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h1 class="text-base sm:text-lg font-bold">Điều Phối Hồ Sơ HSO</h1>
-        <p class="text-xs text-slate-300">Lưu trữ Google Sheets • AI Gói 1-2-3 • Khoảng cách nhân viên</p>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight">Hệ Thống Quản Lý & Phân Hồ Sơ HSO</h1>
+        <p class="text-xs text-slate-300">AI Đọc GCN / Tin nhắn • Phân Gói 1-2-3 • Tính Khoảng Cách & Thời Gian Di Chuyển</p>
       </div>
       <div class="flex items-center gap-2">
-        <button id="btnRefresh" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-xs">
-          Tải lại Sheet
+        <button id="btnRefresh" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium">
+          Đồng bộ Sheet
         </button>
-        <button id="btnToggleSettings" class="bg-blue-900 hover:bg-blue-800 px-3 py-1.5 rounded-lg text-xs font-medium">
-          Cấu hình
+        <button id="btnToggleSettings" class="bg-blue-900 hover:bg-blue-800 px-3 py-1.5 rounded-lg text-xs font-semibold">
+          Cấu hình API & Gói
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 mt-5 space-y-5">
-    <!-- Cấu hình -->
-    <section id="settingsPanel" class="hidden bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
-      <h2 class="text-sm font-bold text-slate-900">Cấu hình Google Apps Script & Gemini AI</h2>
+  <main class="max-w-7xl mx-auto px-4 mt-5 space-y-5">
+    <!-- Bảng Cấu hình -->
+    <section id="settingsPanel" class="hidden bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-4">
+      <h2 class="text-sm font-bold text-slate-900">Cấu hình kết nối & Quy tắc Gói thời gian</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Google Apps Script Web App URL</label>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Google Apps Script Web App URL</label>
           <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
             class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Gemini API Key</label>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Gemini API Key (AIza...)</label>
           <input id="geminiKeyInput" type="password" placeholder="AIzaSy..."
             class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
         </div>
       </div>
+
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Tiêu chí Gói 1</label>
+          <label class="block text-xs font-bold text-blue-900 mb-1">Gói 1 — Hoàn thành 1 ngày (24 tiếng)</label>
           <textarea id="rule1Input" rows="2" class="w-full border border-slate-300 rounded-lg p-2 text-xs"></textarea>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Tiêu chí Gói 2</label>
+          <label class="block text-xs font-bold text-amber-800 mb-1">Gói 2 — Hoàn thành 8 tiếng</label>
           <textarea id="rule2Input" rows="2" class="w-full border border-slate-300 rounded-lg p-2 text-xs"></textarea>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Tiêu chí Gói 3</label>
+          <label class="block text-xs font-bold text-rose-800 mb-1">Gói 3 — Hoàn thành 2 tiếng (Hỏa tốc)</label>
           <textarea id="rule3Input" rows="2" class="w-full border border-slate-300 rounded-lg p-2 text-xs"></textarea>
         </div>
       </div>
+
       <div class="flex justify-end">
-        <button id="btnSaveConfig" class="bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-semibold">
+        <button id="btnSaveConfig" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-xs font-semibold">
           Lưu cấu hình
         </button>
       </div>
     </section>
 
-    <!-- Nhập tin nhắn hồ sơ -->
+    <!-- Trạng thái Hướng đang đi & Vị trí của 7 Nhân viên -->
     <section class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
-      <label for="rawMessage" class="block text-sm font-semibold text-slate-800">
-        Dán dòng tin nhắn nhận hồ sơ theo khu vực và giờ của từng HSO
-      </label>
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-900">Đội ngũ nhân sự & Hướng đang di chuyển</h2>
+        <span class="text-xs text-slate-500">Sửa trực tiếp hướng đi hoặc bấm GPS để cập nhật tọa độ</span>
+      </div>
+      <div id="staffGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+    </section>
+
+    <!-- Khung Nhận Hồ Sơ (Tin nhắn + Ảnh Giấy Chứng Nhận / Văn bản) -->
+    <section class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label for="rawMessage" class="text-sm font-bold text-slate-900">
+          Nhận hồ sơ mới (Dán tin nhắn HSO & đính kèm ảnh Sổ hồng / GCN / Văn bản nếu có)
+        </label>
+        <span class="text-xs text-blue-900 font-medium bg-blue-50 px-2.5 py-1 rounded-md">
+          AI tự tách Địa chỉ tài sản (bỏ địa chỉ thường trú KH)
+        </span>
+      </div>
+
       <textarea id="rawMessage" rows="3"
-        placeholder="Ví dụ: HSO-8821 - Đất ở đô thị + nhà cấp 4 tại P. Tân Đông Hiệp, Dĩ An, Bình Dương - Hẹn 15h00 hôm nay..."
-        class="w-full border border-slate-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-800 outline-none"></textarea>
+        placeholder="Dán tin nhắn nhận hồ sơ vào đây (VD: HSO-26121401 - KH Nguyễn Văn A (thường trú Q1) - Tài sản: Thửa đất số 45, tờ bản đồ 12, P. Tân Đông Hiệp, Dĩ An, Bình Dương - Hẹn 14h30 ngày 14/12/2026 - Gói 2)..."
+        class="w-full border border-slate-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-900 outline-none"></textarea>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div id="gpsButtons" class="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-          <span class="font-medium">Cập nhật GPS nhân viên:</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700">
+            <span>+ Đính kèm ảnh GCN / Sổ hồng / Văn bản</span>
+            <input id="docImageInput" type="file" accept="image/*" multiple class="hidden" />
+          </label>
+          <span id="fileCountLabel" class="text-xs text-slate-500">Chưa chọn ảnh</span>
         </div>
+
         <button id="btnProcess"
-          class="bg-blue-900 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50">
-          AI Lọc Gói & Phân Công
+          class="bg-blue-900 hover:bg-blue-800 text-white px-5 py-2 rounded-lg text-sm font-semibold disabled:opacity-50">
+          AI Phân Tích & Chia Hồ Sơ
         </button>
       </div>
       <p id="statusMsg" class="text-xs text-slate-500"></p>
     </section>
 
-    <!-- Bộ lọc gói -->
-    <div id="filterBar" class="flex items-center gap-2 overflow-x-auto pb-1">
-      <button data-pkg="ALL" class="pkg-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-900 text-white">Tất cả</button>
-      <button data-pkg="1" class="pkg-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200">Gói 1</button>
-      <button data-pkg="2" class="pkg-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200">Gói 2</button>
-      <button data-pkg="3" class="pkg-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200">Gói 3</button>
-    </div>
+    <!-- Bộ lọc theo Gói & Nhân viên -->
+    <section class="flex flex-wrap items-center justify-between gap-3">
+      <div id="filterBar" class="flex flex-wrap items-center gap-1.5">
+        <button data-pkg="ALL" class="pkg-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-900 text-white">Tất cả hồ sơ</button>
+        <button data-pkg="1" class="pkg-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200">Gói 1 (1 ngày)</button>
+        <button data-pkg="2" class="pkg-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200">Gói 2 (8 tiếng)</button>
+        <button data-pkg="3" class="pkg-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200">Gói 3 (2 tiếng)</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <label class="text-xs font-semibold text-slate-600">Lọc theo NV:</label>
+        <select id="staffFilterSelect" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+          <option value="ALL">Tất cả nhân viên</option>
+        </select>
+      </div>
+    </section>
 
     <!-- Danh sách hồ sơ -->
-    <section id="casesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></section>
+    <section id="casesGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></section>
   </main>
 
   <script>
     const DEFAULT_RULES = {
-      goi1: "Căn hộ, nhà ở riêng lẻ tiêu chuẩn khu vực trung tâm, hồ sơ thông thường",
-      goi2: "Đất nền, nhà nhiều tầng, tài sản cần đi gấp trong ngày hoặc khu vực lân cận",
-      goi3: "Nhà xưởng, kho bãi, dự án, tài sản phức tạp hoặc đi tỉnh xa"
+      goi1: "Gói 1 (hoàn thành 1 ngày / 24 tiếng): Hồ sơ tiêu chuẩn, nhà phố/căn hộ/đất ở thông thường không yêu cầu hỏa tốc.",
+      goi2: "Gói 2 (hoàn thành 8 tiếng): Hồ sơ cần xử lý gấp trong ngày, tài sản cần trả kết quả trong 8 giờ làm việc.",
+      goi3: "Gói 3 (hoàn thành 2 tiếng): Hồ sơ hỏa tốc / ưu tiên đặc biệt yêu cầu khảo sát và xử lý trong 2 tiếng."
     };
+
+    const PACKAGE_SLA_HOURS = { 1: 24, 2: 8, 3: 2 };
+
+    const FALLBACK_STAFF = [
+      { id: "nv1", name: "LÊ HUY CƯỜNG", currentDirection: "TP.HCM - Dĩ An - Thuận An", lat: 10.8925, lng: 106.7689, allowedPackages: [1, 2, 3] },
+      { id: "nv2", name: "LÊ THẢO LINH THÔNG", currentDirection: "TP.HCM - Thủ Đức - Quận 9", lat: 10.8491, lng: 106.7717, allowedPackages: [1, 2, 3] },
+      { id: "nv3", name: "NGUYỄN THÀNH CÔNG", currentDirection: "Biên Hòa - Long Thành - Đồng Nai", lat: 10.9574, lng: 106.8426, allowedPackages: [1, 2, 3] },
+      { id: "nv4", name: "LƯƠNG ĐÌNH TRƯỜNG", currentDirection: "Bình Chánh - Long An - Quận 7", lat: 10.7324, lng: 106.7219, allowedPackages: [1, 2, 3] },
+      { id: "nv5", name: "NGUYỄN TÀI LỘC", currentDirection: "Gò Vấp - Quận 12 - Hóc Môn", lat: 10.8386, lng: 106.6652, allowedPackages: [1, 2, 3] },
+      { id: "nv6", name: "NGUYỄN VĂN THIỆN", currentDirection: "Thủ Dầu Một - Bến Cát - Tân Uyên", lat: 10.9804, lng: 106.6519, allowedPackages: [1, 2, 3] },
+      { id: "nv7", name: "SANG SỔ SỮA", currentDirection: "Hồ sơ pháp lý / Sang sổ / Bổ sung", lat: 10.7769, lng: 106.7009, allowedPackages: [1, 2, 3] }
+    ];
 
     let state = {
       gasUrl: localStorage.getItem("HSO_GAS_URL") || "",
       geminiKey: localStorage.getItem("HSO_GEMINI_KEY") || "",
       rules: JSON.parse(localStorage.getItem("HSO_RULES") || "null") || DEFAULT_RULES,
       cases: [],
-      staff: [],
-      filterPkg: "ALL"
+      staff: [...FALLBACK_STAFF],
+      filterPkg: "ALL",
+      filterStaffId: "ALL",
+      selectedImages: []
     };
 
     const $ = (id) => document.getElementById(id);
@@ -115,7 +161,7 @@
     function setStatus(msg, isError = false) {
       const el = $("statusMsg");
       el.textContent = msg;
-      el.className = `text-xs ${isError ? "text-rose-600 font-medium" : "text-slate-500"}`;
+      el.className = `text-xs ${isError ? "text-rose-600 font-semibold" : "text-slate-600"}`;
     }
 
     function initInputs() {
@@ -129,7 +175,8 @@
       }
     }
 
-    function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+    // Tính khoảng cách đường bộ ước tính (km) từ 2 tọa độ (hệ số uốn lượn đường bộ 1.35)
+    function estimateRoadDistanceKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
       const dLat = ((lat2 - lat1) * Math.PI) / 180;
       const dLon = ((lon2 - lon1) * Math.PI) / 180;
@@ -138,163 +185,415 @@
         Math.cos((lat1 * Math.PI) / 180) *
           Math.cos((lat2 * Math.PI) / 180) *
           Math.sin(dLon / 2) ** 2;
-      return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
+      const straightKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Number((straightKm * 1.35).toFixed(1));
+    }
+
+    // Ước tính thời gian di chuyển (phút) theo tốc độ trung bình 32 km/h + 10 phút dừng đỗ
+    function estimateTravelMinutes(distanceKm) {
+      if (distanceKm <= 0.5) return 5;
+      return Math.round((distanceKm / 32) * 60 + 10);
+    }
+
+    // Chuyển giờ "14:30" hoặc "14h30" thành số phút từ đầu ngày để so sánh lịch
+    function parseTimeToMinutes(timeStr) {
+      if (!timeStr) return null;
+      const m = String(timeStr).match(/(\d{1,2})\s*[:hH]\s*(\d{0,2})/);
+      if (!m) return null;
+      const h = Number(m[1]);
+      const min = Number(m[2] || 0);
+      if (h > 23 || min > 59) return null;
+      return h * 60 + min;
+    }
+
+    // Tính thời hạn hoàn thành dựa trên Gói 1 (24h), Gói 2 (8h), Gói 3 (2h)
+    function computeDeadlineText(pkgType) {
+      const hours = PACKAGE_SLA_HOURS[Number(pkgType)] || 24;
+      const d = new Date(Date.now() + hours * 3600 * 1000);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mo = String(d.getMonth() + 1).padStart(2, "0");
+      return `${hh}:${mm} ngày ${dd}/${mo} (${hours}h)`;
+    }
+
+    // Đánh giá khoảng cách từ hồ sơ liền trước trong cùng ngày (hoặc vị trí hiện tại) của từng NV
+    function evaluateStaffForNewCase(aiData) {
+      const targetDate = (aiData.appointmentDate || "").trim();
+      const targetTimeMin = parseTimeToMinutes(aiData.appointmentTime);
+
+      return state.staff
+        .map((st) => {
+          // Tìm các hồ sơ đã giao cho nhân viên này trong cùng ngày hẹn
+          const sameDayCases = state.cases.filter(
+            (c) =>
+              String(c.assignedStaffId) === String(st.id) &&
+              c.status !== "Hủy" &&
+              (!targetDate || String(c.appointmentDate || "").trim() === targetDate)
+          );
+
+          // Tìm hồ sơ gần nhất trước giờ hẹn mới (hoặc hồ sơ mới nhất trong ngày)
+          let refLat = Number(st.lat);
+          let refLng = Number(st.lng);
+          let prevCaseCode = "Vị trí hiện tại / Xuất phát";
+          let prevTimeMin = null;
+
+          if (sameDayCases.length > 0) {
+            // Sắp xếp các hồ sơ trong ngày theo giờ hẹn
+            const sorted = [...sameDayCases].sort((a, b) => {
+              const ta = parseTimeToMinutes(a.appointmentTime) ?? 0;
+              const tb = parseTimeToMinutes(b.appointmentTime) ?? 0;
+              return ta - tb;
+            });
+
+            // Ưu tiên lấy hồ sơ có giờ hẹn trước hoặc sát hồ sơ mới nhất
+            let chosenPrev = sorted[sorted.length - 1];
+            if (targetTimeMin !== null) {
+              const beforeCases = sorted.filter((c) => {
+                const t = parseTimeToMinutes(c.appointmentTime);
+                return t !== null && t <= targetTimeMin;
+              });
+              if (beforeCases.length > 0) {
+                chosenPrev = beforeCases[beforeCases.length - 1];
+              }
+            }
+
+            if (chosenPrev && chosenPrev.lat && chosenPrev.lng) {
+              refLat = Number(chosenPrev.lat);
+              refLng = Number(chosenPrev.lng);
+              prevCaseCode = `${chosenPrev.hsoCode} (${chosenPrev.appointmentTime || "trong ngày"})`;
+              prevTimeMin = parseTimeToMinutes(chosenPrev.appointmentTime);
+            }
+          }
+
+          const distanceFromPrevKm = estimateRoadDistanceKm(
+            refLat,
+            refLng,
+            Number(aiData.lat),
+            Number(aiData.lng)
+          );
+          const travelMinutes = estimateTravelMinutes(distanceFromPrevKm);
+
+          // Kiểm tra tính hợp lý của lịch di chuyển (cần ~40 phút khảo sát tại điểm cũ + thời gian chạy xe)
+          let scheduleWarning = "";
+          if (prevTimeMin !== null && targetTimeMin !== null) {
+            const gapMinutes = targetTimeMin - prevTimeMin;
+            const neededMinutes = 40 + travelMinutes;
+            if (gapMinutes < 0) {
+              scheduleWarning = `Hẹn sớm hơn mã ${prevCaseCode} (${Math.abs(gapMinutes)} phút)`;
+            } else if (gapMinutes < neededMinutes) {
+              scheduleWarning = `Sát giờ: trống ${gapMinutes}p nhưng cần ~${neededMinutes}p (khảo sát + ${travelMinutes}p đi)`;
+            }
+          }
+
+          // Kiểm tra khớp hướng đang đi
+          const dirText = (st.currentDirection || "").toLowerCase();
+          const areaWords = (aiData.area || "").toLowerCase().split(/[\s,-]+/).filter((w) => w.length > 2);
+          const isDirectionMatch = areaWords.some((w) => dirText.includes(w));
+
+          return {
+            id: st.id,
+            name: st.name,
+            currentDirection: st.currentDirection || "",
+            prevCaseCode,
+            distanceFromPrevKm,
+            travelMinutes,
+            scheduleWarning,
+            isDirectionMatch
+          };
+        })
+        .sort((a, b) => {
+          // Ưu tiên: không cảnh báo trùng/trễ giờ -> khớp hướng đang đi -> khoảng cách ngắn nhất
+          const warnA = a.scheduleWarning ? 1 : 0;
+          const warnB = b.scheduleWarning ? 1 : 0;
+          if (warnA !== warnB) return warnA - warnB;
+          if (a.isDirectionMatch !== b.isDirectionMatch) return a.isDirectionMatch ? -1 : 1;
+          return a.distanceFromPrevKm - b.distanceFromPrevKm;
+        });
     }
 
     async function loadFromSheet() {
-      if (!state.gasUrl) return;
-      setStatus("Đang tải dữ liệu từ Google Sheets...");
+      if (!state.gasUrl) {
+        renderStaffCards();
+        renderCases();
+        return;
+      }
+      setStatus("Đang đồng bộ dữ liệu từ Google Sheets...");
       try {
         const res = await fetch(`${state.gasUrl}?action=getAll`);
         const data = await res.json();
+        if (data.ok === false) throw new Error(data.error);
         state.cases = (data.cases || []).reverse();
-        state.staff = data.staff || [];
-        renderStaffButtons();
+        if (data.staff && data.staff.length > 0) {
+          state.staff = data.staff;
+        }
+        renderStaffCards();
         renderCases();
-        setStatus(`Đã đồng bộ ${state.cases.length} hồ sơ từ Google Sheets.`);
+        setStatus(`Đã đồng bộ ${state.cases.length} hồ sơ và ${state.staff.length} nhân sự từ Google Sheets.`);
       } catch (err) {
-        setStatus("Lỗi tải Google Sheets: " + err.message, true);
+        setStatus("Lỗi tải Sheet: " + err.message, true);
+        renderStaffCards();
       }
     }
 
     async function postToSheet(payload) {
-      if (!state.gasUrl) throw new Error("Chưa cấu hình Google Apps Script URL");
-      // Dùng text/plain để tránh preflight CORS phiền phức của Apps Script
+      if (!state.gasUrl) throw new Error("Chưa nhập Google Apps Script Web App URL");
       const res = await fetch(state.gasUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload)
       });
-      return await res.json();
+      const json = await res.json();
+      if (json.ok === false) throw new Error(json.error);
+      return json;
     }
 
-    async function parseWithGemini(rawMessage) {
+    function fileToBase64Part(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const base64Data = reader.result.split(",")[1];
+          resolve({
+            inlineData: {
+              mimeType: file.type || "image/jpeg",
+              data: base64Data
+            }
+          });
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function parseWithGemini(rawMessage, imageFiles) {
+      const todayStr = new Date().toLocaleDateString("vi-VN");
       const prompt = `
-Phân tích tin nhắn nhận hồ sơ sau và trả về DUY NHẤT JSON hợp lệ:
-Tin nhắn: "${rawMessage}"
+Bạn là chuyên gia điều phối hồ sơ thẩm định giá bất động sản (SBA).
+Hôm nay là ngày ${todayStr}.
+Hãy đọc kỹ nội dung tin nhắn VÀ toàn bộ hình ảnh Giấy chứng nhận quyền sử dụng đất (Sổ hồng/Sổ đỏ) hoặc văn bản đính kèm (nếu có) để trích xuất thông tin chính xác.
 
-Tiêu chí phân loại:
-- Gói 1: ${state.rules.goi1}
-- Gói 2: ${state.rules.goi2}
-- Gói 3: ${state.rules.goi3}
+QUY TẮC QUAN TRỌNG NHẤT VỀ ĐỊA CHỈ:
+- Trên Giấy chứng nhận hoặc tin nhắn thường có 2 loại địa chỉ: (1) Địa chỉ thường trú / hộ khẩu của chủ sở hữu/khách hàng và (2) Địa chỉ thửa đất / tài sản thẩm định.
+- Bạn BẮT BUỘC phải lấy ĐỊA CHỈ TÀI SẢN THẨM ĐỊNH (thửa đất, tờ bản đồ, số nhà tài sản, phường/xã, quận/huyện, tỉnh/thành phố), TUYỆT ĐỐI KHÔNG lấy nhầm địa chỉ thường trú của khách hàng.
 
-JSON trả về:
+QUY TẮC PHÂN LOẠI GÓI:
+- ${state.rules.goi1}
+- ${state.rules.goi2}
+- ${state.rules.goi3}
+
+Tin nhắn nhận hồ sơ:
+"${rawMessage}"
+
+Trả về DUY NHẤT một đối tượng JSON hợp lệ theo đúng mẫu sau:
 {
-  "hsoCode": "Mã HSO",
-  "area": "Khu vực / Quận huyện / Tỉnh",
-  "fullAddress": "Địa chỉ chi tiết",
-  "scheduledTime": "Khung giờ hẹn",
+  "hsoCode": "Mã hồ sơ (VD: S2612001 hoặc HSO-...)",
+  "customerName": "Tên khách hàng / chủ tài sản",
+  "propertyAddress": "Địa chỉ chi tiết của TÀI SẢN THẨM ĐỊNH (số thửa, tờ bản đồ, đường, phường/xã, quận/huyện, tỉnh/TP)",
+  "area": "Quận/Huyện, Tỉnh/Thành phố của tài sản",
+  "appointmentDate": "Ngày hẹn định dạng DD/MM/YYYY (nếu không ghi rõ lấy ngày hôm nay ${todayStr})",
+  "appointmentTime": "Giờ hẹn định dạng HH:MM (VD: 14:30)",
   "packageType": 1,
-  "packageReason": "Lý do ngắn gọn",
-  "lat": 10.8,
-  "lng": 106.7
+  "packageReason": "Lý do chọn Gói 1/2/3",
+  "lat": 10.8925,
+  "lng": 106.7689
 }
 `;
+
+      const parts = [{ text: prompt }];
+      for (const file of imageFiles) {
+        const imgPart = await fileToBase64Part(file);
+        parts.push(imgPart);
+      }
+
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${state.geminiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${state.geminiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
+            contents: [{ parts }],
             generationConfig: { responseMimeType: "application/json" }
           })
         }
       );
+
       const data = await res.json();
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error(data.error?.message || "Gemini không trả về kết quả");
+      if (!text) {
+        throw new Error(data.error?.message || "Gemini không trả về kết quả hợp lệ");
+      }
       return JSON.parse(text);
     }
 
-    function renderStaffButtons() {
-      const container = $("gpsButtons");
-      container.innerHTML = `<span class="font-medium">Cập nhật GPS nhân viên:</span>`;
-      state.staff.forEach((st) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700";
-        btn.textContent = st.name;
-        btn.onclick = () => {
-          if (!navigator.geolocation) return alert("Trình duyệt không hỗ trợ GPS");
-          navigator.geolocation.getCurrentPosition(async (pos) => {
-            const lat = Number(pos.coords.latitude.toFixed(6));
-            const lng = Number(pos.coords.longitude.toFixed(6));
-            st.lat = lat;
-            st.lng = lng;
-            await postToSheet({ action: "updateStaffLocation", id: st.id, lat, lng });
-            setStatus(`Đã cập nhật vị trí GPS cho ${st.name} lên Google Sheets.`);
-          });
-        };
-        container.appendChild(btn);
-      });
+    function renderStaffCards() {
+      const grid = $("staffGrid");
+      const filterSelect = $("staffFilterSelect");
+
+      // Cập nhật dropdown lọc nhân viên
+      const currentVal = state.filterStaffId;
+      filterSelect.innerHTML =
+        `<option value="ALL">Tất cả nhân viên (${state.staff.length})</option>` +
+        state.staff.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
+      filterSelect.value = currentVal;
+
+      grid.innerHTML = state.staff
+        .map(
+          (st) => `
+        <div class="border border-slate-200 rounded-lg p-2.5 bg-slate-50/70 space-y-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-bold text-slate-900 truncate">${st.name}</span>
+            <button onclick="updateStaffGps('${st.id}')"
+              class="shrink-0 text-[11px] bg-white hover:bg-blue-50 text-blue-900 border border-slate-300 px-2 py-0.5 rounded font-medium">
+              GPS
+            </button>
+          </div>
+          <div class="flex items-center gap-1">
+            <input type="text" value="${st.currentDirection || ""}"
+              onchange="updateStaffDirection('${st.id}', this.value)"
+              placeholder="Nhập hướng đang đi..."
+              class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-xs text-slate-700" />
+          </div>
+        </div>
+      `
+        )
+        .join("");
+    }
+
+    window.updateStaffDirection = async (staffId, newDirection) => {
+      const st = state.staff.find((s) => String(s.id) === String(staffId));
+      if (!st) return;
+      st.currentDirection = newDirection;
+      if (state.gasUrl) {
+        await postToSheet({
+          action: "updateStaff",
+          id: staffId,
+          updates: { currentDirection: newDirection }
+        });
+        setStatus(`Đã lưu hướng đang đi của ${st.name}: "${newDirection}"`);
+      }
+    };
+
+    window.updateStaffGps = (staffId) => {
+      if (!navigator.geolocation) return alert("Trình duyệt không hỗ trợ định vị GPS.");
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lng = Number(pos.coords.longitude.toFixed(6));
+          const st = state.staff.find((s) => String(s.id) === String(staffId));
+          if (!st) return;
+          st.lat = lat;
+          st.lng = lng;
+          if (state.gasUrl) {
+            await postToSheet({
+              action: "updateStaff",
+              id: staffId,
+              updates: { lat, lng }
+            });
+          }
+          setStatus(`Đã cập nhật tọa độ GPS thực tế cho ${st.name} (${lat}, ${lng}).`);
+        },
+        (err) => alert("Không lấy được GPS: " + err.message)
+      );
+    };
+
+    function getPackageBadge(pkg) {
+      const p = Number(pkg);
+      if (p === 3) return `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-800">Gói 3 • 2 tiếng</span>`;
+      if (p === 2) return `<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-900">Gói 2 • 8 tiếng</span>`;
+      return `<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-900">Gói 1 • 1 ngày</span>`;
     }
 
     function renderCases() {
       const grid = $("casesGrid");
-      const list = state.cases.filter((c) =>
-        state.filterPkg === "ALL" ? true : String(c.packageType) === state.filterPkg
-      );
+      const list = state.cases.filter((c) => {
+        const matchPkg = state.filterPkg === "ALL" || String(c.packageType) === state.filterPkg;
+        const matchStaff = state.filterStaffId === "ALL" || String(c.assignedStaffId) === state.filterStaffId;
+        return matchPkg && matchStaff;
+      });
 
       if (!list.length) {
-        grid.innerHTML = `<div class="col-span-full bg-white p-6 rounded-xl border border-slate-200 text-center text-sm text-slate-500">Chưa có hồ sơ nào trong bộ lọc này.</div>`;
+        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">Chưa có hồ sơ nào phù hợp bộ lọc hiện tại.</div>`;
         return;
       }
 
       grid.innerHTML = list
         .map((item) => {
           const isDone = item.status === "Hoàn thành";
-          const staffChips = (item.suggestedStaff || [])
+          const staffOptions = (item.rankedStaff || [])
             .map((st) => {
               const active = String(st.id) === String(item.assignedStaffId);
-              return `<button onclick="reassignCase('${item.id}', '${st.id}')"
-                class="text-xs px-2.5 py-1.5 rounded-lg border ${
-                  active
-                    ? "bg-blue-900 text-white border-blue-900 font-semibold"
-                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                }">
-                ${st.name} • ${st.distanceKm} km${st.isPackageMatch === false ? " (Trái gói)" : ""}
-              </button>`;
+              return `
+                <button onclick="reassignCase('${item.id}', '${st.id}')"
+                  class="text-left text-xs px-2.5 py-1.5 rounded-lg border transition ${
+                    active
+                      ? "bg-blue-900 text-white border-blue-900 font-semibold"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }">
+                  <div>${st.name}</div>
+                  <div class="text-[11px] ${active ? "text-blue-100" : "text-slate-500"}">
+                    ${st.distanceFromPrevKm} km (~${st.travelMinutes}p) ${st.isDirectionMatch ? "• Thuận hướng" : ""}
+                  </div>
+                </button>
+              `;
             })
             .join("");
 
           return `
-            <div class="bg-white rounded-xl border ${isDone ? "border-emerald-300 bg-emerald-50/20" : "border-slate-200"} p-4 shadow-sm space-y-3">
+            <article class="bg-white rounded-xl border ${isDone ? "border-emerald-300 bg-emerald-50/20" : "border-slate-200"} p-4 shadow-sm space-y-3">
               <div class="flex items-start justify-between gap-2">
-                <div>
-                  <span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-900 mr-2">Gói ${item.packageType}</span>
-                  <span class="font-bold text-slate-900">${item.hsoCode || "HSO"}</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${getPackageBadge(item.packageType)}
+                  <span class="font-bold text-slate-900 text-sm">${item.hsoCode || "HSO"}</span>
+                  ${item.customerName ? `<span class="text-xs text-slate-500">• ${item.customerName}</span>` : ""}
                 </div>
                 <button onclick="toggleStatus('${item.id}', '${item.status}')"
-                  class="text-xs font-medium px-2.5 py-1 rounded-lg ${
+                  class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg ${
                     isDone ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }">
                   ${item.status || "Đã phân công"}
                 </button>
               </div>
-              <div class="text-sm text-slate-700 space-y-1">
-                <div><strong>Khu vực:</strong> ${item.area || ""} — ${item.fullAddress || ""}</div>
-                <div><strong>Giờ hẹn:</strong> ${item.scheduledTime || ""}</div>
-                <div class="text-xs text-slate-500 italic">Lý do gói: ${item.packageReason || ""}</div>
+
+              <div class="space-y-1.5 text-xs sm:text-sm text-slate-700">
+                <div><strong>Địa chỉ tài sản:</strong> ${item.propertyAddress || item.area || ""}</div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                  <span><strong>Lịch hẹn:</strong> ${item.appointmentTime || "--:--"} ngày ${item.appointmentDate || ""}</span>
+                  <span class="text-rose-700 font-medium"><strong>Hạn gói:</strong> ${item.deadlineText || ""}</span>
+                </div>
+                <div class="bg-slate-50 border border-slate-200/80 rounded-lg p-2 text-xs space-y-0.5">
+                  <div>
+                    <strong>Tuyến di chuyển:</strong> Từ <span class="font-medium text-slate-900">${item.prevCaseCode || "Vị trí xuất phát"}</span>
+                    → <strong>${item.distanceFromPrevKm ?? "?"} km</strong> (~<strong>${item.travelMinutes ?? "?"} phút</strong> di chuyển)
+                  </div>
+                  ${
+                    item.scheduleWarning
+                      ? `<div class="text-amber-700 font-semibold">Lưu ý điều phối: ${item.scheduleWarning}</div>`
+                      : `<div class="text-emerald-700">Thời gian di chuyển & khung giờ hẹn hợp lý.</div>`
+                  }
+                </div>
               </div>
+
               <div class="pt-2 border-t border-slate-100">
-                <div class="text-xs font-semibold text-slate-600 mb-1.5">Phân công (xếp theo khoảng cách gần nhất):</div>
-                <div class="flex flex-wrap gap-1.5">${staffChips}</div>
+                <div class="text-xs font-semibold text-slate-600 mb-1.5">Nhân viên phụ trách (xếp theo tuyến & khoảng cách tối ưu):</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${staffOptions}</div>
               </div>
-            </div>
+            </article>
           `;
         })
         .join("");
     }
 
     window.reassignCase = async (caseId, staffId) => {
-      const targetCase = state.cases.find((c) => String(c.id) === String(caseId));
-      const st = (targetCase?.suggestedStaff || []).find((s) => String(s.id) === String(staffId));
-      if (!targetCase || !st) return;
+      const target = state.cases.find((c) => String(c.id) === String(caseId));
+      const st = (target?.rankedStaff || []).find((s) => String(s.id) === String(staffId));
+      if (!target || !st) return;
 
-      targetCase.assignedStaffId = st.id;
-      targetCase.assignedStaffName = st.name;
-      targetCase.assignedDistanceKm = st.distanceKm;
+      target.assignedStaffId = st.id;
+      target.assignedStaffName = st.name;
+      target.prevCaseCode = st.prevCaseCode;
+      target.distanceFromPrevKm = st.distanceFromPrevKm;
+      target.travelMinutes = st.travelMinutes;
+      target.scheduleWarning = st.scheduleWarning;
       renderCases();
 
       await postToSheet({
@@ -303,16 +602,19 @@ JSON trả về:
         updates: {
           assignedStaffId: st.id,
           assignedStaffName: st.name,
-          assignedDistanceKm: st.distanceKm
+          prevCaseCode: st.prevCaseCode,
+          distanceFromPrevKm: st.distanceFromPrevKm,
+          travelMinutes: st.travelMinutes,
+          scheduleWarning: st.scheduleWarning
         }
       });
-      setStatus(`Đã cập nhật ${st.name} phụ trách ${targetCase.hsoCode} trên Google Sheets.`);
+      setStatus(`Đã chuyển hồ sơ ${target.hsoCode} cho ${st.name} (${st.distanceFromPrevKm} km, ~${st.travelMinutes} phút).`);
     };
 
     window.toggleStatus = async (caseId, currentStatus) => {
       const nextStatus = currentStatus === "Hoàn thành" ? "Đã phân công" : "Hoàn thành";
-      const targetCase = state.cases.find((c) => String(c.id) === String(caseId));
-      if (targetCase) targetCase.status = nextStatus;
+      const target = state.cases.find((c) => String(c.id) === String(caseId));
+      if (target) target.status = nextStatus;
       renderCases();
 
       await postToSheet({
@@ -320,6 +622,14 @@ JSON trả về:
         id: caseId,
         updates: { status: nextStatus }
       });
+    };
+
+    $("docImageInput").onchange = (e) => {
+      state.selectedImages = Array.from(e.target.files || []);
+      $("fileCountLabel").textContent =
+        state.selectedImages.length > 0
+          ? `Đã chọn ${state.selectedImages.length} ảnh GCN/văn bản`
+          : "Chưa chọn ảnh";
     };
 
     $("btnToggleSettings").onclick = () => $("settingsPanel").classList.toggle("hidden");
@@ -342,47 +652,61 @@ JSON trả về:
 
     $("btnProcess").onclick = async () => {
       const raw = $("rawMessage").value.trim();
-      if (!raw) return;
+      if (!raw && state.selectedImages.length === 0) {
+        return setStatus("Vui lòng dán tin nhắn hồ sơ hoặc đính kèm ảnh Giấy chứng nhận.", true);
+      }
       if (!state.geminiKey || !state.gasUrl) {
         $("settingsPanel").classList.remove("hidden");
-        return setStatus("Vui lòng nhập đủ Google Apps Script URL và Gemini API Key.", true);
+        return setStatus("Vui lòng cấu hình đủ Google Apps Script URL và Gemini API Key.", true);
       }
 
       $("btnProcess").disabled = true;
-      setStatus("AI đang bóc tách tin nhắn, phân loại gói và tính khoảng cách...");
-      try {
-        const ai = await parseWithGemini(raw);
-        const rankedStaff = state.staff
-          .map((s) => ({
-            ...s,
-            distanceKm: calculateDistanceKm(s.lat, s.lng, Number(ai.lat), Number(ai.lng)),
-            isPackageMatch: (s.allowedPackages || [1, 2, 3]).includes(Number(ai.packageType))
-          }))
-          .sort((a, b) => {
-            if (a.isPackageMatch !== b.isPackageMatch) return a.isPackageMatch ? -1 : 1;
-            return a.distanceKm - b.distanceKm;
-          });
+      setStatus("AI Gemini đang đọc nội dung / Giấy chứng nhận, tách địa chỉ tài sản và tính tuyến di chuyển...");
 
+      try {
+        const ai = await parseWithGemini(raw, state.selectedImages);
+        const pkg = Number(ai.packageType) || 1;
+        const slaHours = PACKAGE_SLA_HOURS[pkg] || 24;
+        const deadlineText = computeDeadlineText(pkg);
+        const rankedStaff = evaluateStaffForNewCase(ai);
         const best = rankedStaff[0] || {};
+
         const newCase = {
           id: "CASE-" + Date.now(),
-          ...ai,
-          rawMessage: raw,
-          suggestedStaff: rankedStaff,
+          hsoCode: ai.hsoCode || "HSO-" + Date.now().toString().slice(-4),
+          customerName: ai.customerName || "",
+          propertyAddress: ai.propertyAddress || ai.area || "",
+          area: ai.area || "",
+          appointmentDate: ai.appointmentDate || new Date().toLocaleDateString("vi-VN"),
+          appointmentTime: ai.appointmentTime || "",
+          packageType: pkg,
+          slaHours,
+          deadlineText,
+          packageReason: ai.packageReason || "",
+          lat: Number(ai.lat) || 10.7769,
+          lng: Number(ai.lng) || 106.7009,
           assignedStaffId: best.id || "",
           assignedStaffName: best.name || "Chưa phân",
-          assignedDistanceKm: best.distanceKm ?? "",
+          prevCaseCode: best.prevCaseCode || "Vị trí xuất phát",
+          distanceFromPrevKm: best.distanceFromPrevKm ?? "",
+          travelMinutes: best.travelMinutes ?? "",
+          scheduleWarning: best.scheduleWarning || "",
           status: "Đã phân công",
+          rawMessage: raw,
+          rankedStaff,
           createdAt: new Date().toISOString()
         };
 
         await postToSheet({ action: "addCase", data: newCase });
         state.cases.unshift(newCase);
         $("rawMessage").value = "";
+        $("docImageInput").value = "";
+        state.selectedImages = [];
+        $("fileCountLabel").textContent = "Chưa chọn ảnh";
         renderCases();
-        setStatus(`Đã lưu ${newCase.hsoCode} (Gói ${newCase.packageType}) vào Google Sheets.`);
+        setStatus(`Đã phân hồ sơ ${newCase.hsoCode} (Gói ${pkg} - ${slaHours}h) cho ${newCase.assignedStaffName}.`);
       } catch (err) {
-        setStatus("Lỗi: " + err.message, true);
+        setStatus("Lỗi xử lý: " + err.message, true);
       } finally {
         $("btnProcess").disabled = false;
       }
@@ -400,6 +724,11 @@ JSON trả về:
         renderCases();
       };
     });
+
+    $("staffFilterSelect").onchange = (e) => {
+      state.filterStaffId = e.target.value;
+      renderCases();
+    };
 
     initInputs();
     loadFromSheet();
